@@ -1005,6 +1005,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         releaseMediaPlayer()
     }
 
+    private fun releaseMediaPlayer() {
+        mediaPlayer?.let { mp ->
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.release() }
+        }
+        mediaPlayer = null
+    }
+
     private fun updateKeepScreenOn() {
         if (aiTalkActive && storage.twoPhoneMode) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
