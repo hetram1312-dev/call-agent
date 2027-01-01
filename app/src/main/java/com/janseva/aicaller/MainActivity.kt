@@ -3,11 +3,14 @@ package com.janseva.aicaller
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.ContactsContract
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -16,13 +19,16 @@ import android.speech.tts.UtteranceProgressListener
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.janseva.aicaller.databinding.ActivityMainBinding
+import com.janseva.aicaller.databinding.DialogAddContactBinding
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -48,11 +54,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var isThinkingOrSpeaking = false
     private var activeCustomerContext = ""
     private val chatHistory = mutableListOf<Pair<String, String>>()
+    private val transcriptLines = mutableListOf<String>()
 
     private var queueRunning = false
     private var activeContactId: String? = null
     private var sawOffhook = false
     private var nextCallRunnable: Runnable? = null
+
+    private var activeDialogBinding: DialogAddContactBinding? = null
 
     private val csvPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) importCsvFromUri(uri)
@@ -64,6 +73,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (uri != null) exportCsvToUri(uri)
     }
 
+    private val phoneContactPicker = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data ?: return@registerForActivityResult
+        fillDialogFromPhonebookUri(uri)
+    }
+
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -72,11 +88,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val micGranted = grants[Manifest.permission.RECORD_AUDIO] == true || hasPermission(Manifest.permission.RECORD_AUDIO)
         if (stateGranted) registerPhoneListener()
         if (callGranted && stateGranted && micGranted) {
-            toast("Permissions granted! Ready for AI Voice Talk & CSV dialing.")
+            toast("All permissions ready!")
         } else if (callGranted && stateGranted) {
-            toast("Allow Microphone permission for live AI Voice Talk.")
+            toast("Phone permissions granted!")
+        } else if (micGranted) {
+            toast("Mic permission granted!")
         } else {
-            toast("Allow Phone & Mic permissions to auto-dial and talk.")
+            toast("Allow Phone & Mic permissions in Settings.")
         }
     }
 
@@ -90,11 +108,34 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         tts = TextToSpeech(this, this)
         telephonyManager = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
 
+        setupTabs()
         setupUi()
+        selectTab(0)
+
         if (hasPermission(Manifest.permission.READ_PHONE_STATE)) {
             registerPhoneListener()
         }
+        updateHeaderKeyBadge()
         updateSummary()
+    }
+
+    private fun setupTabs() {
+        binding.tabAiTalk.setOnClickListener { selectTab(0) }
+        binding.tabContacts.setOnClickListener { selectTab(1) }
+        binding.tabSettings.setOnClickListener { selectTab(2) }
+    }
+
+    private fun selectTab(index: Int) {
+        binding.panelAiTalk.visibility = if (index == 0) View.VISIBLE else View.GONE
+        binding.panelContacts.visibility = if (index == 1) View.VISIBLE else View.GONE
+        binding.panelSettings.visibility = if (index == 2) View.VISIBLE else View.GONE
+
+        val tabs = listOf(binding.tabAiTalk, binding.tabContacts, binding.tabSettings)
+        tabs.forEachIndexed { i, tv ->
+            val selected = i == index
+            tv.setBackgroundResource(if (selected) R.drawable.bg_tab_active else R.drawable.bg_tab_idle)
+            tv.setTextColor(if (selected) Color.WHITE else ContextCompat.getColor(this, R.color.text_secondary))
+        }
     }
 
     private fun setupUi() {
@@ -114,14 +155,26 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 item.status = if (item.status == CallStatus.DND) CallStatus.PENDING else CallStatus.DND
                 persistAndRefresh()
             },
-            onPreviewGemini = { item -> generateAndPreviewScript(item, speakPreview = true) }
+            onPreviewGemini = { item -> generateAndPreviewScript(item, speakPreview = true) },
+            onDelete = { item ->
+                contacts.removeAll { it.id == item.id }
+                persistAndRefresh()
+                toast("Removed ${item.name}")
+            }
         )
         binding.rvContacts.layoutManager = LinearLayoutManager(this)
         binding.rvContacts.adapter = adapter
 
         binding.btnSaveSettings.setOnClickListener {
             saveSettingsFromInputs()
+            updateHeaderKeyBadge()
             toast("Settings saved!")
+        }
+
+        binding.btnAddContact.setOnClickListener { showAddContactDialog() }
+        binding.btnQuickAddContact.setOnClickListener {
+            selectTab(1)
+            showAddContactDialog()
         }
 
         binding.btnImportCsv.setOnClickListener {
@@ -140,7 +193,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             saveSettingsFromInputs()
             if (!ensurePhonePermissions()) return@setOnClickListener
             if (contacts.none { it.status == CallStatus.PENDING }) {
-                toast("No PENDING contacts in queue. Import CSV or reset statuses.")
+                toast("No PENDING contacts. Tap '+ Add Contact' or import CSV.")
                 return@setOnClickListener
             }
             queueRunning = true
@@ -170,9 +223,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         binding.btnStartAiTalk.setOnClickListener {
             saveSettingsFromInputs()
+            updateHeaderKeyBadge()
             if (!ensureMicPermission()) return@setOnClickListener
             if (storage.apiKey.isBlank()) {
-                toast("Please enter & save your Gemini API Key first.")
+                selectTab(2)
+                toast("Paste & Save your Gemini API Key first!")
                 return@setOnClickListener
             }
             startAiTalkLoop()
@@ -180,14 +235,108 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         binding.btnStopAiTalk.setOnClickListener {
             stopAiTalkLoop()
+            binding.tvAiStateBadge.text = "STOPPED"
             toast("AI Talk stopped.")
         }
 
         binding.btnClearChat.setOnClickListener {
             chatHistory.clear()
+            transcriptLines.clear()
             activeCustomerContext = ""
-            binding.tvActiveScript.text = "Chat cleared. Tap 'Start AI Talk' to begin."
+            binding.tvActiveCustomerBanner.text = "Tap Start AI Talk to speak with Gemini hands-free."
+            binding.tvActiveScript.text = "Chat cleared. Press Start AI Talk to begin."
         }
+    }
+
+    private fun showAddContactDialog() {
+        val db = DialogAddContactBinding.inflate(layoutInflater)
+        activeDialogBinding = db
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(db.root)
+            .create()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        db.btnPickPhonebook.setOnClickListener {
+            val pickIntent = Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+            runCatching { phoneContactPicker.launch(pickIntent) }
+                .onFailure { toast("Could not open phone contacts.") }
+        }
+
+        db.btnCancelAdd.setOnClickListener {
+            activeDialogBinding = null
+            dialog.dismiss()
+        }
+
+        db.btnConfirmAdd.setOnClickListener {
+            val name = db.etContactName.text?.toString()?.trim().orEmpty()
+            val rawPhone = db.etContactPhone.text?.toString()?.trim().orEmpty()
+            val notes = db.etContactNotes.text?.toString()?.trim().orEmpty()
+            val normalized = CsvParser.normalizePhone(rawPhone)
+
+            if (normalized == null) {
+                db.etContactPhone.error = "Enter a valid phone number"
+                return@setOnClickListener
+            }
+            val finalName = name.ifBlank { "Customer" }
+
+            // Avoid duplicate numbers quietly by updating existing entry
+            val existing = contacts.firstOrNull { it.phone == normalized }
+            if (existing != null) {
+                val updated = existing.copy(
+                    name = finalName,
+                    notes = notes.ifBlank { existing.notes },
+                    status = CallStatus.PENDING
+                )
+                val idx = contacts.indexOf(existing)
+                contacts[idx] = updated
+                toast("Updated $finalName ($normalized)")
+            } else {
+                contacts.add(0, ContactItem(name = finalName, phone = normalized, notes = notes))
+                toast("Added $finalName ($normalized)")
+            }
+            persistAndRefresh()
+            activeDialogBinding = null
+            dialog.dismiss()
+        }
+
+        dialog.setOnDismissListener { activeDialogBinding = null }
+        dialog.show()
+    }
+
+    private fun fillDialogFromPhonebookUri(uri: Uri) {
+        val db = activeDialogBinding ?: return
+        val projection = arrayOf(
+            ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            ContactsContract.CommonDataKinds.Phone.NUMBER
+        )
+        runCatching {
+            contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val name = cursor.getString(0).orEmpty()
+                    val number = cursor.getString(1).orEmpty()
+                    db.etContactName.setText(name)
+                    db.etContactPhone.setText(number)
+                }
+            }
+        }.onFailure {
+            toast("Could not read selected contact.")
+        }
+    }
+
+    private fun updateHeaderKeyBadge() {
+        val hasKey = storage.apiKey.isNotBlank()
+        binding.tvHeaderBadge.text = if (hasKey) "API READY" else "KEY NEEDED"
+        binding.tvHeaderBadge.setTextColor(
+            ContextCompat.getColor(this, if (hasKey) R.color.accent_green else R.color.accent_amber)
+        )
+    }
+
+    private fun appendTranscript(line: String) {
+        transcriptLines.add(line)
+        while (transcriptLines.size > 20) transcriptLines.removeAt(0)
+        binding.tvActiveScript.text = transcriptLines.joinToString("\n\n")
+        binding.svTranscript.post { binding.svTranscript.fullScroll(View.FOCUS_DOWN) }
     }
 
     private fun ensureMicPermission(): Boolean {
@@ -203,12 +352,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         aiTalkActive = true
         isThinkingOrSpeaking = false
+        binding.tvAiStateBadge.text = "ACTIVE"
+
         if (speechRecognizer == null) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
                 sr.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         if (aiTalkActive) {
-                            binding.tvActiveScript.text = "Listening (Hindi/English)... Speak now!"
+                            binding.tvAiStateBadge.text = "LISTENING..."
                         }
                     }
 
@@ -217,7 +368,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {
                         if (aiTalkActive) {
-                            binding.tvActiveScript.text = "Thinking with Gemini..."
+                            binding.tvAiStateBadge.text = "THINKING..."
                         }
                     }
 
@@ -244,7 +395,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         if (chatHistory.isEmpty()) {
             val opening = "नमस्ते, मैं देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र से AI असिस्टेंट बोल रहा हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"
-            chatHistory.add("model" to opening)
+            appendTranscript("AI: $opening")
             speakAiReply(opening, resumeListeningAfter = true)
         } else {
             beginListening()
@@ -272,9 +423,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun handleSpokenUserTurn(userText: String) {
         isThinkingOrSpeaking = true
+        binding.tvAiStateBadge.text = "THINKING..."
         chatHistory.add("user" to userText)
         while (chatHistory.size > 16) chatHistory.removeAt(0)
-        binding.tvActiveScript.text = "Caller: $userText\nGemini thinking..."
+        appendTranscript("You: $userText")
 
         lifecycleScope.launch {
             val res = gemini.generateReply(
@@ -286,14 +438,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
             chatHistory.add("model" to res.text)
             while (chatHistory.size > 16) chatHistory.removeAt(0)
-            val label = if (res.modelUsed.isNotBlank()) " [${res.modelUsed}]" else ""
-            binding.tvActiveScript.text = "Caller: $userText\nAI$label: ${res.text}"
+            appendTranscript("AI: ${res.text}")
+            binding.tvAiStateBadge.text = "SPEAKING..."
             speakAiReply(res.text, resumeListeningAfter = aiTalkActive)
         }
     }
 
     private fun speakAiReply(text: String, resumeListeningAfter: Boolean) {
         isThinkingOrSpeaking = true
+        binding.tvAiStateBadge.text = "SPEAKING..."
         if (!ttsReady) {
             isThinkingOrSpeaking = false
             if (resumeListeningAfter && aiTalkActive) {
@@ -322,13 +475,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }.orEmpty()
             val parsed = CsvParser.parse(raw)
             if (parsed.isEmpty()) {
-                toast("CSV had no valid phone numbers. Format: name,phone,notes")
+                toast("CSV had no valid numbers. Format: name,phone,notes")
                 return
             }
             queueRunning = false
             cancelScheduledCall()
-            contacts.clear()
-            contacts.addAll(parsed)
+            contacts.addAll(0, parsed.filter { p -> contacts.none { it.phone == p.phone } })
             persistAndRefresh()
             toast("Imported ${parsed.size} contacts!")
         } catch (exc: Exception) {
@@ -460,6 +612,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         generateAndPreviewScript(contact, speakPreview = false)
         activeCustomerContext = "Customer name: ${contact.name}, phone: ${contact.phone}" +
             (if (contact.notes.isNotBlank()) ", notes: ${contact.notes}" else "")
+        binding.tvActiveCustomerBanner.text = "Active Contact: ${contact.name} (${contact.phone})"
         activeContactId = contact.id
         sawOffhook = false
         contact.status = CallStatus.CALLING
@@ -484,7 +637,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun generateAndPreviewScript(contact: ContactItem, speakPreview: Boolean) {
         saveSettingsFromInputs()
-        binding.tvActiveScript.text = "Gemini preparing script for ${contact.name}..."
+        binding.tvActiveCustomerBanner.text = "Contact: ${contact.name} (${contact.phone})"
         lifecycleScope.launch {
             val res = gemini.generateOpeningScript(
                 apiKey = storage.apiKey,
@@ -494,11 +647,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
             contact.aiScript = res.text
             if (!res.ok && res.error.isNotBlank()) contact.lastError = res.error
-            binding.tvActiveScript.text = if (res.modelUsed.isNotBlank()) {
-                "[${res.modelUsed}] ${res.text}"
-            } else {
-                res.text
-            }
+            appendTranscript("Script (${contact.name}): ${res.text}")
             persistAndRefresh()
             if (speakPreview && ttsReady) {
                 tts?.speak(res.text, TextToSpeech.QUEUE_FLUSH, null, "preview_${contact.id}")
@@ -521,6 +670,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         isThinkingOrSpeaking = false
                         if (aiTalkActive && utteranceId?.startsWith("ai_turn_") == true) {
                             beginListening()
+                        } else if (!aiTalkActive) {
+                            binding.tvAiStateBadge.text = "READY"
                         }
                     }
                 }
@@ -530,6 +681,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         isThinkingOrSpeaking = false
                         if (aiTalkActive && utteranceId?.startsWith("ai_turn_") == true) {
                             beginListening()
+                        } else if (!aiTalkActive) {
+                            binding.tvAiStateBadge.text = "READY"
                         }
                     }
                 }
@@ -549,7 +702,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val done = contacts.count { it.status == CallStatus.DONE }
         val dnd = contacts.count { it.status == CallStatus.DND }
         val stateLabel = if (queueRunning) "RUNNING" else "PAUSED"
-        binding.tvQueueStatus.text = "$stateLabel • Total: $total | Pending: $pending | Done: $done | DND: $dnd"
+        binding.tvQueueStatus.text = "$stateLabel  •  Total: $total  |  Pending: $pending  |  Done: $done  |  DND: $dnd"
+        binding.tvEmptyContacts.visibility = if (total == 0) View.VISIBLE else View.GONE
+        binding.rvContacts.visibility = if (total == 0) View.GONE else View.VISIBLE
     }
 
     private fun toast(msg: String) {
