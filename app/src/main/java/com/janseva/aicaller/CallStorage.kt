@@ -26,6 +26,18 @@ class CallStorage(context: Context) {
             .ifBlank { DEFAULT_PROMPT }
         set(value) = prefs.edit().putString("system_prompt", value.trim()).apply()
 
+    var preferredVoiceName: String
+        get() = prefs.getString("preferred_voice_name", "").orEmpty()
+        set(value) = prefs.edit().putString("preferred_voice_name", value.trim()).apply()
+
+    var ttsServerUrl: String
+        get() = prefs.getString("tts_server_url", "").orEmpty().trimEnd('/')
+        set(value) = prefs.edit().putString("tts_server_url", value.trim().trimEnd('/')).apply()
+
+    var ttsServerToken: String
+        get() = prefs.getString("tts_server_token", "").orEmpty()
+        set(value) = prefs.edit().putString("tts_server_token", value.trim()).apply()
+
     fun saveContacts(contacts: List<ContactItem>) {
         val arr = JSONArray()
         for (c in contacts) {
