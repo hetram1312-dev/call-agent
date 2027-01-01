@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,11 +18,23 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.TimeUnit
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -49,6 +63,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var availableHindiVoices: List<Voice> = emptyList()
+    private var mediaPlayer: MediaPlayer? = null
+    private val ttsHttp = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .build()
     private var speechRecognizer: SpeechRecognizer? = null
     private var aiTalkActive = false
     private var isThinkingOrSpeaking = false
@@ -146,7 +166,17 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.etApiKey.setText(storage.apiKey)
         binding.etModel.setText(storage.primaryModel)
         binding.etDelaySec.setText(storage.delaySeconds.toString())
+        binding.etTtsUrl.setText(storage.ttsServerUrl)
+        binding.etTtsToken.setText(storage.ttsServerToken)
         binding.etSystemPrompt.setText(storage.systemPrompt)
+
+        binding.btnPreviewVoice.setOnClickListener {
+            saveSettingsFromInputs()
+            speakAiReply(
+                "नमस्ते, मैं देवेंद्र जी के जन सेवा केंद्र से AI असिस्टेंट बोल रहा हूँ। यह मेरी साफ़ और मधुर हिंदी आवाज़ है।",
+                resumeListeningAfter = false
+            )
+        }
 
         adapter = ContactAdapter(
             items = contacts,
@@ -411,6 +441,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         isThinkingOrSpeaking = false
         runCatching { speechRecognizer?.cancel() }
         runCatching { tts?.stop() }
+        releaseMediaPlayer()
+    }
+
+    private fun releaseMediaPlayer() {
+        mediaPlayer?.let { mp ->
+            runCatching { if (mp.isPlaying) mp.stop() }
+            runCatching { mp.release() }
+        }
+        mediaPlayer = null
     }
 
     private fun beginListening() {
@@ -451,6 +490,91 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun speakAiReply(text: String, resumeListeningAfter: Boolean) {
         isThinkingOrSpeaking = true
         binding.tvAiStateBadge.text = "SPEAKING..."
+        val remoteUrl = storage.ttsServerUrl
+        if (remoteUrl.isNotBlank()) {
+            lifecycleScope.launch {
+                val audioFile = fetchRemoteTtsAudio(remoteUrl, storage.ttsServerToken, text)
+                if (audioFile != null && (!resumeListeningAfter || aiTalkActive)) {
+                    playAudioFile(audioFile, resumeListeningAfter)
+                } else {
+                    if (!resumeListeningAfter) {
+                        toast("Remote TTS failed — using Google HD voice.")
+                    }
+                    speakWithGoogleTts(text, resumeListeningAfter)
+                }
+            }
+            return
+        }
+        speakWithGoogleTts(text, resumeListeningAfter)
+    }
+
+    private suspend fun fetchRemoteTtsAudio(baseUrl: String, token: String, text: String): File? =
+        withContext(Dispatchers.IO) {
+            try {
+                val payload = JSONObject()
+                    .put("text", text)
+                    .put("language", "hi")
+                    .toString()
+                val cleanBase = baseUrl.trimEnd('/').removeSuffix("/tts")
+                val reqBuilder = Request.Builder()
+                    .url("$cleanBase/tts")
+                    .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                if (token.isNotBlank()) {
+                    reqBuilder.addHeader("Authorization", "Bearer $token")
+                }
+                ttsHttp.newCall(reqBuilder.build()).execute().use { resp ->
+                    if (!resp.isSuccessful) return@withContext null
+                    val bytes = resp.body?.bytes() ?: return@withContext null
+                    if (bytes.size < 200) return@withContext null
+                    val ctype = resp.header("Content-Type").orEmpty().lowercase(Locale.ROOT)
+                    val ext = if (ctype.contains("mpeg") || ctype.contains("mp3")) "mp3" else "wav"
+                    val out = File(cacheDir, "remote_tts_reply.$ext")
+                    out.writeBytes(bytes)
+                    out
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    private fun playAudioFile(file: File, resumeListeningAfter: Boolean) {
+        releaseMediaPlayer()
+        try {
+            val mp = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
+                setDataSource(file.absolutePath)
+                setOnCompletionListener {
+                    releaseMediaPlayer()
+                    isThinkingOrSpeaking = false
+                    if (aiTalkActive && resumeListeningAfter) {
+                        beginListening()
+                    } else if (!aiTalkActive) {
+                        binding.tvAiStateBadge.text = "READY"
+                    }
+                }
+                setOnErrorListener { _, _, _ ->
+                    releaseMediaPlayer()
+                    isThinkingOrSpeaking = false
+                    if (aiTalkActive && resumeListeningAfter) beginListening()
+                    true
+                }
+                prepare()
+                start()
+            }
+            mediaPlayer = mp
+        } catch (_: Exception) {
+            releaseMediaPlayer()
+            isThinkingOrSpeaking = false
+            if (aiTalkActive && resumeListeningAfter) beginListening()
+        }
+    }
+
+    private fun speakWithGoogleTts(text: String, resumeListeningAfter: Boolean) {
         if (!ttsReady) {
             isThinkingOrSpeaking = false
             if (resumeListeningAfter && aiTalkActive) {
@@ -468,6 +592,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val parsedDelay = binding.etDelaySec.text?.toString()?.toIntOrNull() ?: 5
         storage.delaySeconds = parsedDelay
         binding.etDelaySec.setText(storage.delaySeconds.toString())
+        storage.ttsServerUrl = binding.etTtsUrl.text?.toString().orEmpty()
+        storage.ttsServerToken = binding.etTtsToken.text?.toString().orEmpty()
         val prompt = binding.etSystemPrompt.text?.toString().orEmpty()
         if (prompt.isNotBlank()) storage.systemPrompt = prompt
     }
@@ -653,8 +779,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!res.ok && res.error.isNotBlank()) contact.lastError = res.error
             appendTranscript("Script (${contact.name}): ${res.text}")
             persistAndRefresh()
-            if (speakPreview && ttsReady) {
-                tts?.speak(res.text, TextToSpeech.QUEUE_FLUSH, null, "preview_${contact.id}")
+            if (speakPreview) {
+                speakAiReply(res.text, resumeListeningAfter = false)
             }
         }
     }
@@ -668,7 +794,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 ttsReady = true
                 toast("Hindi voice pack missing — using Indian English TTS.")
             } else {
-                tts?.setSpeechRate(0.95f)
+                tts?.setSpeechRate(0.94f)
+                tts?.setPitch(0.98f)
+                setupHindiVoicePicker()
             }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
@@ -698,6 +826,49 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             ttsReady = false
             toast("Google TTS init failed — check Speech Services by Google.")
         }
+    }
+
+    private fun setupHindiVoicePicker() {
+        val engine = tts ?: return
+        val voices = runCatching {
+            engine.voices
+                ?.filter { it.locale.language.equals("hi", ignoreCase = true) }
+                ?.sortedByDescending { voiceScore(it) }
+                .orEmpty()
+        }.getOrDefault(emptyList())
+
+        availableHindiVoices = voices
+        if (voices.isEmpty()) return
+
+        val savedName = storage.preferredVoiceName
+        val selectedIdx = voices.indexOfFirst { it.name == savedName }.takeIf { it >= 0 } ?: 0
+        runCatching { engine.voice = voices[selectedIdx] }
+
+        val labels = voices.mapIndexed { idx, v ->
+            val short = v.name.removePrefix("hi-in-x-").removePrefix("hi-IN-")
+            val hdTag = if (v.isNetworkConnectionRequired) " (HD)" else " (Offline)"
+            "Voice ${idx + 1}: $short$hdTag"
+        }
+        val spinnerAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        binding.spinnerVoice.adapter = spinnerAdapter
+        binding.spinnerVoice.setSelection(selectedIdx, false)
+        binding.spinnerVoice.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val chosen = availableHindiVoices.getOrNull(pos) ?: return
+                storage.preferredVoiceName = chosen.name
+                runCatching { tts?.voice = chosen }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun voiceScore(v: Voice): Int {
+        val n = v.name.lowercase(Locale.ROOT)
+        var score = v.quality
+        // Prefer smoother Google Hindi voices (hid/hie/hib) and HD network voices
+        if (n.contains("hie") || n.contains("hid") || n.contains("hib")) score += 400
+        if (v.isNetworkConnectionRequired) score += 150
+        return score
     }
 
     private fun persistAndRefresh() {
