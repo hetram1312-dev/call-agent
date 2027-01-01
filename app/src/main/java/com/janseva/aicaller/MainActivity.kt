@@ -1,6 +1,7 @@
 package com.janseva.aicaller
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -45,6 +46,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.janseva.aicaller.databinding.ActivityMainBinding
 import com.janseva.aicaller.databinding.DialogAddContactBinding
 import com.janseva.aicaller.databinding.DialogFixReplyBinding
+import com.janseva.aicaller.databinding.DialogFollowupBinding
 import com.janseva.aicaller.databinding.ItemChatBubbleBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -56,6 +58,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -71,6 +74,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private val contacts = mutableListOf<ContactItem>()
     private lateinit var adapter: ContactAdapter
     private var searchQuery = ""
+    private var activeInterestFilter = "ALL"
 
     private var telephonyManager: TelephonyManager? = null
     private var telephonyCallback: TelephonyCallback? = null
@@ -280,7 +284,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             updateVoiceAndRulesBadges()
             applyVoicePresetToTts()
             speakAiReply(
-                "हैलो जी, मैं देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा से AI असिस्टेंट बोल रहा हूँ। देखिए, अब मैं आराम से और इंसान जैसी साफ़ भाषा में बात करूँगा।",
+                "हैलो जी, मैं जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा से AI असिस्टेंट बोल रहा हूँ। देखिए, अब मैं आराम से और इंसान जैसी साफ़ भाषा में बात करूँगा।",
                 resumeListeningAfter = false
             )
         }
@@ -288,10 +292,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.btnResetPrompt.setOnClickListener {
             val fresh = storage.resetSystemPromptToDefault()
             binding.etSystemPrompt.setText(fresh)
-            toast("Default v1.6.0 human prompt restored!")
+            toast("Default v1.7.0 prompt restored!")
         }
 
         binding.chipPmAwas.setOnClickListener { speakQuickScript("PM Awas Docs", CallStorage.SCRIPT_PM_AWAS_DOCS) }
+        binding.chipEligibility.setOnClickListener { speakQuickScript("Jodhpur Eligibility", CallStorage.SCRIPT_ELIGIBILITY) }
         binding.chipScholarship.setOnClickListener { speakQuickScript("Scholarship Docs", CallStorage.SCRIPT_SCHOLARSHIP_DOCS) }
         binding.chipAddress.setOnClickListener { speakQuickScript("Office Address", CallStorage.SCRIPT_ADDRESS) }
         binding.chipRecall.setOnClickListener { speakQuickScript("Recall Follow-up", CallStorage.SCRIPT_RECALL) }
@@ -299,6 +304,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         adapter = ContactAdapter(
             items = contacts,
             onCallNow = { item -> startSingleCall(item) },
+            onFollowUp = { item -> showFollowUpDialog(item) },
             onToggleSkip = { item ->
                 item.status = if (item.status == CallStatus.SKIPPED) CallStatus.PENDING else CallStatus.SKIPPED
                 persistAndRefresh()
@@ -316,6 +322,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         )
         binding.rvContacts.layoutManager = LinearLayoutManager(this)
         binding.rvContacts.adapter = adapter
+
+        binding.filterAll.setOnClickListener { setInterestFilter("ALL") }
+        binding.filterInterested.setOnClickListener { setInterestFilter("INTERESTED") }
+        binding.filterToday.setOnClickListener { setInterestFilter("TODAY") }
+        binding.filterCallback.setOnClickListener { setInterestFilter("CALLBACK") }
+        binding.filterNotInt.setOnClickListener { setInterestFilter("NOT_INTERESTED") }
 
         binding.etSearchContacts.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -528,9 +540,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 primaryModel = storage.primaryModel,
                 systemPrompt = storage.buildEffectivePrompt(),
                 history = trainHistory.toList(),
-                customerContext = "Training simulation chat with owner Devendra ji testing as a customer.",
+                customerContext = "Training simulation chat at Jan Seva Kendra e-Mitra with customer role-play.",
                 alreadyIntroduced = trainIntroSpoken,
-                detailedMode = storage.detailedReplyMode
+                detailedMode = storage.detailedReplyMode,
+                hasCustomRules = storage.learnedRules.isNotBlank()
             )
             trainIntroSpoken = true
             lastTrainAiMsg = res.text
@@ -1061,6 +1074,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         chatHistory.add("user" to userText)
         while (chatHistory.size > 18) chatHistory.removeAt(0)
         addBubbleTo(binding.llChatBubbles, binding.svTranscript, binding.tvChatEmpty, "user", userText)
+        autoRecordCustomerFollowUp(userText)
 
         lifecycleScope.launch {
             val res = gemini.generateReply(
@@ -1070,7 +1084,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 history = chatHistory.toList(),
                 customerContext = activeCustomerContext,
                 alreadyIntroduced = introSpoken,
-                detailedMode = storage.detailedReplyMode
+                detailedMode = storage.detailedReplyMode,
+                hasCustomRules = storage.learnedRules.isNotBlank()
             )
             introSpoken = true
             chatHistory.add("model" to res.text)
@@ -1078,6 +1093,42 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             addBubbleTo(binding.llChatBubbles, binding.svTranscript, binding.tvChatEmpty, "ai", res.text)
             binding.tvAiStateBadge.text = "SPEAKING..."
             speakAiReply(res.text, resumeListeningAfter = aiTalkActive)
+        }
+    }
+
+    private fun autoRecordCustomerFollowUp(userText: String) {
+        val detection = GeminiClient.classifyCustomerReply(userText) ?: return
+        val activeName = binding.etActiveCustomerName.text?.toString()?.trim().orEmpty()
+        val target = activeContactId?.let { id -> contacts.firstOrNull { it.id == id } }
+            ?: if (activeName.isNotBlank()) contacts.firstOrNull { it.name.equals(activeName, ignoreCase = true) } else null
+
+        if (target != null) {
+            target.interest = detection.interest
+            if (detection.visitDate.isNotBlank()) target.visitDate = detection.visitDate
+            target.lastReply = detection.summary
+            if (target.followUpNote.isBlank() || detection.visitDate.isNotBlank()) {
+                target.followUpNote = detection.summary
+            }
+            persistAndRefresh()
+            val dPart = if (detection.visitDate.isNotBlank()) " • ${detection.visitDate}" else ""
+            addBubbleTo(
+                binding.llChatBubbles,
+                binding.svTranscript,
+                binding.tvChatEmpty,
+                "owner",
+                "Recorded for ${target.name}: ${detection.interest.name}$dPart",
+                "Follow-Up Saved"
+            )
+        } else {
+            val dPart = if (detection.visitDate.isNotBlank()) " • ${detection.visitDate}" else ""
+            addBubbleTo(
+                binding.llChatBubbles,
+                binding.svTranscript,
+                binding.tvChatEmpty,
+                "owner",
+                "Detected: ${detection.interest.name}$dPart (Add/select contact to save in list)",
+                "Follow-Up Detected"
+            )
         }
     }
 
@@ -1455,7 +1506,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 apiKey = storage.apiKey,
                 primaryModel = storage.primaryModel,
                 systemPrompt = storage.buildEffectivePrompt(),
-                contact = contact
+                contact = contact,
+                hasCustomRules = storage.learnedRules.isNotBlank()
             )
             contact.aiScript = res.text
             if (!res.ok && res.error.isNotBlank()) contact.lastError = res.error
@@ -1555,16 +1607,112 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         return score
     }
 
+    private fun setInterestFilter(filter: String) {
+        activeInterestFilter = filter
+        val chips = listOf(
+            "ALL" to binding.filterAll,
+            "INTERESTED" to binding.filterInterested,
+            "TODAY" to binding.filterToday,
+            "CALLBACK" to binding.filterCallback,
+            "NOT_INTERESTED" to binding.filterNotInt
+        )
+        for ((key, tv) in chips) {
+            val sel = key == filter
+            tv.setBackgroundResource(if (sel) R.drawable.bg_tab_active else R.drawable.bg_chip)
+            if (sel) tv.setTextColor(Color.WHITE) else {
+                val c = when (key) {
+                    "INTERESTED" -> R.color.accent_green
+                    "TODAY" -> R.color.accent_blue
+                    "CALLBACK" -> R.color.accent_amber
+                    "NOT_INTERESTED" -> R.color.accent_red
+                    else -> R.color.text_secondary
+                }
+                tv.setTextColor(ContextCompat.getColor(this, c))
+            }
+        }
+        applyContactFilter()
+    }
+
+    private fun showFollowUpDialog(item: ContactItem) {
+        val db = DialogFollowupBinding.inflate(layoutInflater)
+        db.tvFuSubtitle.text = "${item.name} (${item.phone})"
+        var chosenInterest = if (item.interest == InterestStatus.UNKNOWN) InterestStatus.INTERESTED else item.interest
+        db.etFuDate.setText(item.visitDate)
+        db.etFuNote.setText(item.followUpNote.ifBlank { item.lastReply })
+
+        fun paintInterest() {
+            val pairs = listOf(
+                InterestStatus.INTERESTED to db.btnFuInterested,
+                InterestStatus.CALLBACK to db.btnFuCallback,
+                InterestStatus.NOT_INTERESTED to db.btnFuNotInt
+            )
+            for ((st, tv) in pairs) {
+                val active = st == chosenInterest
+                tv.setBackgroundResource(if (active) R.drawable.bg_tab_active else R.drawable.bg_tab_idle)
+                if (active) tv.setTextColor(Color.WHITE) else {
+                    val col = when (st) {
+                        InterestStatus.INTERESTED -> R.color.accent_green
+                        InterestStatus.CALLBACK -> R.color.accent_amber
+                        else -> R.color.accent_red
+                    }
+                    tv.setTextColor(ContextCompat.getColor(this, col))
+                }
+            }
+        }
+        paintInterest()
+
+        val fmt = SimpleDateFormat("dd MMM", Locale.getDefault())
+        fun dateOffset(days: Int, word: String): String {
+            val cal = Calendar.getInstance()
+            cal.add(Calendar.DAY_OF_YEAR, days)
+            return "$word (${fmt.format(cal.time)})"
+        }
+
+        db.btnFuInterested.setOnClickListener { chosenInterest = InterestStatus.INTERESTED; paintInterest() }
+        db.btnFuCallback.setOnClickListener { chosenInterest = InterestStatus.CALLBACK; paintInterest() }
+        db.btnFuNotInt.setOnClickListener { chosenInterest = InterestStatus.NOT_INTERESTED; paintInterest() }
+        db.btnFuToday.setOnClickListener { db.etFuDate.setText(dateOffset(0, "आज")) }
+        db.btnFuTomorrow.setOnClickListener { db.etFuDate.setText(dateOffset(1, "कल")) }
+        db.btnFuDayAfter.setOnClickListener { db.etFuDate.setText(dateOffset(2, "परसों")) }
+        db.btnFuPickDate.setOnClickListener {
+            val cal = Calendar.getInstance()
+            DatePickerDialog(this, { _, y, m, d ->
+                val picked = Calendar.getInstance().apply { set(y, m, d) }
+                db.etFuDate.setText(SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(picked.time))
+            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+        }
+
+        val dialog = AlertDialog.Builder(this).setView(db.root).create()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        db.btnFuCancel.setOnClickListener { dialog.dismiss() }
+        db.btnFuSave.setOnClickListener {
+            item.interest = chosenInterest
+            item.visitDate = db.etFuDate.text?.toString()?.trim().orEmpty()
+            item.followUpNote = db.etFuNote.text?.toString()?.trim().orEmpty()
+            persistAndRefresh()
+            dialog.dismiss()
+            toast("Follow-up saved for ${item.name}!")
+        }
+        dialog.show()
+    }
+
     private fun applyContactFilter() {
         val q = searchQuery.lowercase(Locale.ROOT)
-        val filtered = if (q.isEmpty()) {
-            contacts
-        } else {
-            contacts.filter {
-                it.name.lowercase(Locale.ROOT).contains(q) ||
-                    it.phone.lowercase(Locale.ROOT).contains(q) ||
-                    it.notes.lowercase(Locale.ROOT).contains(q)
+        val filtered = contacts.filter { item ->
+            val matchesSearch = q.isEmpty() ||
+                item.name.lowercase(Locale.ROOT).contains(q) ||
+                item.phone.lowercase(Locale.ROOT).contains(q) ||
+                item.notes.lowercase(Locale.ROOT).contains(q) ||
+                item.visitDate.lowercase(Locale.ROOT).contains(q) ||
+                item.followUpNote.lowercase(Locale.ROOT).contains(q)
+            val matchesInterest = when (activeInterestFilter) {
+                "INTERESTED" -> item.interest == InterestStatus.INTERESTED
+                "CALLBACK" -> item.interest == InterestStatus.CALLBACK
+                "NOT_INTERESTED" -> item.interest == InterestStatus.NOT_INTERESTED
+                "TODAY" -> item.visitDate.contains("आज") || item.visitDate.contains("कल")
+                else -> true
             }
+            matchesSearch && matchesInterest
         }
         adapter.submitList(filtered)
         binding.tvEmptyContacts.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE

@@ -8,6 +8,9 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 data class GeminiResult(
@@ -15,6 +18,12 @@ data class GeminiResult(
     val text: String,
     val modelUsed: String = "",
     val error: String = ""
+)
+
+data class FollowUpDetection(
+    val interest: InterestStatus,
+    val visitDate: String,
+    val summary: String
 )
 
 class GeminiClient {
@@ -31,7 +40,8 @@ class GeminiClient {
         apiKey: String,
         primaryModel: String,
         systemPrompt: String,
-        contact: ContactItem
+        contact: ContactItem,
+        hasCustomRules: Boolean = false
     ): GeminiResult = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         if (cleanKey.isEmpty()) {
@@ -50,8 +60,8 @@ class GeminiClient {
             }
             append("कॉल की पहली शुरुआती लाइन लिखो (सामान्य इंसान की तरह आत्मीय हिंदी में): ")
             append("'हैलो ").append(contact.name).append(" जी बोल रहे हैं क्या?' से शुरू करो, ")
-            append("साफ़ बताओ कि तुम देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा से AI असिस्टेंट बोल रहे हो, ")
-            append("और कॉल का कारण (पीएम आवास योजना की जानकारी व कागज़ात जाँच सहायता) विनम्रता से बताओ।")
+            append("साफ़ बताओ कि तुम जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा (निजी सहायता केंद्र) से AI असिस्टेंट बोल रहे हो, ")
+            append("किसी व्यक्ति विशेष का नाम मत लो, और कॉल का कारण (पीएम आवास योजना की जानकारी व कागज़ात जाँच सहायता) बताओ।")
         }
 
         val contentsArr = JSONArray().put(
@@ -65,8 +75,8 @@ class GeminiClient {
             primaryModel = primaryModel,
             systemText = systemPrompt,
             contentsArr = contentsArr,
-            temperature = 0.55,
-            maxTokens = 220,
+            temperature = if (hasCustomRules) 0.35 else 0.52,
+            maxTokens = 230,
             fallback = CallStorage.buildOpeningGreeting(contact.name),
             stripIntro = false
         )
@@ -79,7 +89,8 @@ class GeminiClient {
         history: List<Pair<String, String>>,
         customerContext: String = "",
         alreadyIntroduced: Boolean = false,
-        detailedMode: Boolean = true
+        detailedMode: Boolean = true,
+        hasCustomRules: Boolean = false
     ): GeminiResult = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         if (cleanKey.isEmpty()) {
@@ -96,7 +107,7 @@ class GeminiClient {
                 append("\n\nActive call context: ").append(customerContext)
             }
             if (alreadyIntroduced) {
-                append("\n\n[सख्त निर्देश: शुरुआती परिचय ('नमस्ते/हैलो, मैं देवेंद्र जी का AI असिस्टेंट...') पहले ही बोला जा चुका है। इस जवाब में दोबारा कोई नमस्ते, हैलो या परिचय बिल्कुल मत बोलो। सीधे ग्राहक की ताज़ा बात का स्वाभाविक, इंसान जैसा जवाब दो।]")
+                append("\n\n[सख्त निर्देश: शुरुआती परिचय पहले ही बोला जा चुका है। इस जवाब में दोबारा कोई नमस्ते, हैलो या परिचय बिल्कुल मत बोलो। सीधे ग्राहक की ताज़ा बात का स्वाभाविक जवाब दो।]")
             }
         }
 
@@ -111,13 +122,19 @@ class GeminiClient {
             )
         }
 
+        val temp = when {
+            hasCustomRules -> 0.35
+            detailedMode -> 0.60
+            else -> 0.42
+        }
+
         callModels(
             apiKey = cleanKey,
             primaryModel = primaryModel,
             systemText = sysText,
             contentsArr = contentsArr,
-            temperature = if (detailedMode) 0.65 else 0.45,
-            maxTokens = if (detailedMode) 320 else 150,
+            temperature = temp,
+            maxTokens = if (detailedMode) 340 else 155,
             fallback = "जी, आपकी आवाज़ ठीक से नहीं आई। कृपया एक बार फिर से बता दीजिए।",
             stripIntro = alreadyIntroduced
         )
@@ -137,8 +154,9 @@ class GeminiClient {
         }
 
         val sys = """
-            तुम एक कॉल एजेंट ट्रेनर हो। दुकान के मालिक (देवेंद्र जी) के फीडबैक को ठीक एक छोटा, साफ़ और स्थायी देवनागरी हिंदी नियम (rule) बनाकर लिखो जिसे AI आगे हर कॉल में फॉलो करे।
-            सुरक्षा नियम कभी मत हटाओ: निजी जन सेवा केंद्र ई-मित्र और AI असिस्टेंट का परिचय बना रहे, कोई OTP/ऑनलाइन पेमेंट न माँगे, किसी सरकारी अनुदान की पक्की गारंटी न दे, और निजी सहायता शुल्क को 'सरकारी फॉर्म फीस' न कहे।
+            तुम एक कॉल एजेंट ट्रेनर हो। मालिक के फीडबैक को ठीक एक छोटा, स्पष्ट और सख्त देवनागरी हिंदी नियम बनाकर लिखो जिसे AI आगे हर कॉल में सबसे पहले फॉलो करे।
+            हमेशा केवल 'जन सेवा केंद्र ई-मित्र' नाम रखो (किसी व्यक्ति विशेष का नाम मत लिखो)।
+            सुरक्षा नियम कभी मत हटाओ: AI असिस्टेंट व निजी सहायता केंद्र का परिचय बना रहे, कोई OTP/ऑनलाइन पेमेंट न माँगे, किसी सरकारी अनुदान की पक्की गारंटी न दे, और निजी सहायता शुल्क को 'सरकारी फॉर्म फीस' न कहे।
             सिर्फ 1 लाइन का नियम लिखो — कोई heading, bullet, quote या extra explanation मत दो।
         """.trimIndent()
 
@@ -160,7 +178,7 @@ class GeminiClient {
             primaryModel = primaryModel,
             systemText = sys,
             contentsArr = contentsArr,
-            temperature = 0.25,
+            temperature = 0.2,
             maxTokens = 140,
             fallback = "",
             stripIntro = false
@@ -180,9 +198,10 @@ class GeminiClient {
         }
 
         val sys = """
-            तुम एक AI कॉल एजेंट ट्रेनर हो। नीचे दी गई ट्रेनिंग चैट (जिसमें मालिक ने Customer और Owner बनकर सिखाया है) से साफ़, उपयोगी और इंसान जैसी बातचीत के स्थायी हिंदी नियम निकालो।
+            तुम एक AI कॉल एजेंट ट्रेनर हो। ट्रेनिंग चैट (Customer और Owner) से साफ़, सख्त और इंसान जैसी बातचीत के स्थायी हिंदी नियम निकालो।
             केवल नंबर वाली सूची (1. ... 2. ...) देवनागरी हिंदी में लिखो।
-            पुरानी सही बातें और सुरक्षा नियम हमेशा सुरक्षित रखो: निजी जन सेवा केंद्र ई-मित्र + AI परिचय बना रहे, कोई OTP/पिन/ऑनलाइन पैसे न माँगे, किसी सरकारी अनुदान की पक्की गारंटी न दे, और निजी सहायता शुल्क को 'सरकारी फॉर्म फीस' न कहे।
+            हमेशा केवल 'जन सेवा केंद्र ई-मित्र' नाम रखो (किसी व्यक्ति विशेष का नाम मत लिखो)।
+            सुरक्षा नियम सुरक्षित रखो: निजी सहायता केंद्र + AI परिचय बना रहे, कोई OTP/पिन/ऑनलाइन पैसे न माँगे, किसी सरकारी अनुदान की पक्की गारंटी न दे, और निजी सहायता शुल्क को 'सरकारी फॉर्म फीस' न कहे।
             कोई extra भूमिका, markdown (* ya #) या english explanation मत लिखो।
         """.trimIndent()
 
@@ -205,7 +224,7 @@ class GeminiClient {
             primaryModel = primaryModel,
             systemText = sys,
             contentsArr = contentsArr,
-            temperature = 0.3,
+            temperature = 0.25,
             maxTokens = 520,
             fallback = "",
             stripIntro = false
@@ -310,5 +329,65 @@ class GeminiClient {
             """^(?:नमस्ते|नमस्कार|हैलो|हेलो)[^।!?]{0,140}(?:AI\s*असिस्टेंट|असिस्टेंट|जन सेवा केंद्र|ई-मित्र)[^।!?]*[।!?]\s*""",
             RegexOption.IGNORE_CASE
         )
+
+        /**
+         * Fast zero-latency Hindi/Hinglish/English detector for visit date & interest level.
+         * Automatically records "आज", "कल", "परसों", weekdays, interested, callback, or not interested.
+         */
+        fun classifyCustomerReply(rawText: String): FollowUpDetection? {
+            val t = rawText.trim().lowercase(Locale.ROOT)
+            if (t.length < 2) return null
+
+            val dateFmt = SimpleDateFormat("dd MMM", Locale.getDefault())
+            fun offsetLabel(days: Int, word: String): String {
+                val cal = Calendar.getInstance()
+                cal.add(Calendar.DAY_OF_YEAR, days)
+                return "$word (${dateFmt.format(cal.time)})"
+            }
+
+            // Detect explicit not-interested signals first
+            val notIntKeywords = listOf(
+                "नहीं चाहिए", "नहीं आना", "नहीं करवाना", "मत करो", "दिलचस्पी नहीं",
+                "ज़रूरत नहीं", "जरूरत नहीं", "इंटरेस्ट नहीं", "गलत नंबर",
+                "nahi chahiye", "nahi aana", "not interested", "wrong number", "don't call"
+            )
+            if (notIntKeywords.any { t.contains(it) }) {
+                return FollowUpDetection(InterestStatus.NOT_INTERESTED, "", rawText.take(120))
+            }
+
+            // Detect relative dates
+            val detectedDate = when {
+                t.contains("परसों") || t.contains("parso") || t.contains("day after") -> offsetLabel(2, "परसों")
+                t.contains("कल") || t.contains("kal") || t.contains("tomorrow") -> offsetLabel(1, "कल")
+                t.contains("आज") || t.contains("aaj") || t.contains("today") -> offsetLabel(0, "आज")
+                t.contains("सोमवार") || t.contains("monday") -> "सोमवार"
+                t.contains("मंगलवार") || t.contains("tuesday") -> "मंगलवार"
+                t.contains("बुधवार") || t.contains("wednesday") -> "बुधवार"
+                t.contains("गुरुवार") || t.contains("thursday") -> "गुरुवार"
+                t.contains("शुक्रवार") || t.contains("friday") -> "शुक्रवार"
+                t.contains("शनिवार") || t.contains("saturday") -> "शनिवार"
+                t.contains("रविवार") || t.contains("sunday") -> "रविवार"
+                else -> ""
+            }
+
+            val callbackKeywords = listOf(
+                "बाद में", "शाम को कॉल", "कॉल करना", "फोन करना", "बिज़ी", "बिजी", "व्यस्त",
+                "call later", "busy", "baad mein", "shaam ko call"
+            )
+            if (callbackKeywords.any { t.contains(it) }) {
+                return FollowUpDetection(InterestStatus.CALLBACK, detectedDate, rawText.take(120))
+            }
+
+            val intKeywords = listOf(
+                "आऊँगा", "आऊंगा", "आऊँगी", "आएंगे", "आ जाऊँगा", "आ जाऊंगा", "आता हूँ",
+                "ठीक है", "कागज़", "कागज", "दस्तावेज़", "करवाना है", "आना है", "आ सकता",
+                "aaunga", "aunga", "aaungi", "aayenge", "interested", "kagaz", "documents"
+            )
+            if (detectedDate.isNotEmpty() || intKeywords.any { t.contains(it) }) {
+                return FollowUpDetection(InterestStatus.INTERESTED, detectedDate, rawText.take(120))
+            }
+
+            return null
+        }
     }
 }

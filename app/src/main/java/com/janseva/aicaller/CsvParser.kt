@@ -87,11 +87,15 @@ object CsvParser {
 
     fun exportCsv(contacts: List<ContactItem>): String {
         val sb = StringBuilder()
-        sb.appendLine("name,phone,status,notes,ai_script,error")
+        sb.appendLine("name,phone,status,interest,visit_date,follow_up_note,last_reply,notes,ai_script,error")
         for (c in contacts) {
             sb.append(escapeCsv(c.name)).append(',')
                 .append(escapeCsv(c.phone)).append(',')
                 .append(escapeCsv(c.status.name)).append(',')
+                .append(escapeCsv(c.interest.name)).append(',')
+                .append(escapeCsv(c.visitDate)).append(',')
+                .append(escapeCsv(c.followUpNote)).append(',')
+                .append(escapeCsv(c.lastReply)).append(',')
                 .append(escapeCsv(c.notes)).append(',')
                 .append(escapeCsv(c.aiScript)).append(',')
                 .append(escapeCsv(c.lastError))

@@ -65,11 +65,35 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Interest & Visit Date Pill -->
+    <TextView
+        android:id="@+id/tvInterestBadge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:background="@drawable/bg_pill"
+        android:paddingHorizontal="9dp"
+        android:paddingVertical="3dp"
+        android:text="INTERESTED • कल"
+        android:textColor="#FFFFFF"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/tvFollowUpNote"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:textColor="@color/accent_amber"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/tvNotes"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:textColor="@color/text_secondary"
         android:textSize="12sp" />
 
@@ -85,7 +109,7 @@
         android:textSize="12sp"
         android:visibility="gone" />
 
-    <!-- Action Buttons -->
+    <!-- Action Buttons Row 1 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -95,74 +119,89 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnCallItem"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="35dp"
             android:layout_weight="1"
             android:backgroundTint="@color/accent_emerald_dark"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="4dp"
+            android:paddingHorizontal="3dp"
             android:text="Call"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="10sp"
+            app:cornerRadius="10dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFollowUpItem"
+            android:layout_width="0dp"
+            android:layout_height="35dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1.2"
+            android:backgroundTint="#B45309"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="3dp"
+            android:text="Follow-Up"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
             app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnGeminiItem"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="5dp"
-            android:layout_weight="1.25"
+            android:layout_height="35dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1.05"
             android:backgroundTint="@color/accent_indigo"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="4dp"
-            android:text="AI Script"
+            android:paddingHorizontal="3dp"
+            android:text="Script"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
+            android:textSize="10sp"
             app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSkipItem"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="5dp"
-            android:layout_weight="0.9"
+            android:layout_height="35dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="0.82"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingHorizontal="2dp"
             android:text="Skip"
             android:textColor="@color/accent_amber"
-            android:textSize="10sp"
+            android:textSize="9sp"
             app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDndItem"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="0dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="5dp"
-            android:layout_weight="0.9"
+            android:layout_height="35dp"
+            android:layout_marginStart="4dp"
+            android:layout_weight="0.78"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingHorizontal="2dp"
             android:text="DND"
             android:textColor="@color/accent_red"
-            android:textSize="10sp"
+            android:textSize="9sp"
             app:cornerRadius="10dp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDeleteItem"
             style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="34dp"
-            android:layout_height="36dp"
+            android:layout_width="28dp"
+            android:layout_height="35dp"
             android:layout_marginStart="2dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:paddingHorizontal="0dp"
             android:text="✕"
             android:textColor="@color/text_muted"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
 </LinearLayout>

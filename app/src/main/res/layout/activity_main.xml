@@ -277,6 +277,19 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/chipEligibility"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="Eligibility"
+                        android:textColor="@color/accent_amber"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
                         android:id="@+id/chipScholarship"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -616,6 +629,84 @@
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_muted"
                 android:textSize="13sp" />
+
+            <!-- Follow-Up & Interest Filter Chips -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/filterAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_tab_active"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
+                        android:text="All"
+                        android:textColor="#FFFFFF"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/filterInterested"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
+                        android:text="Interested"
+                        android:textColor="@color/accent_green"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/filterToday"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
+                        android:text="आज / कल"
+                        android:textColor="@color/accent_blue"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/filterCallback"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
+                        android:text="Callback"
+                        android:textColor="@color/accent_amber"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/filterNotInt"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp"
+                        android:text="Not Int."
+                        android:textColor="@color/accent_red"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </HorizontalScrollView>
 
             <TextView
                 android:id="@+id/tvEmptyContacts"
@@ -1335,7 +1426,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="PM Awas Yojana:\n• जन आधार कार्ड, बैंक डायरी, 1 फोटो\n• मज़दूर कार्ड, खुद और पति/पत्नी का आधार\n• माता-पिता का आधार (यदि जीवित हों तो)\n\nबच्चे की छात्रवृत्ति (Scholarship):\n• पिछली कक्षा की मार्कशीट, 1 अच्छी फोटो\n• माता या पिता (किसी 1) का मज़दूर कार्ड\n• जन आधार कार्ड\n\nपता: मांजी का हत्था, पावटा — सन सिटी अस्पताल के पीछे, राजस्थान पत्रिका ऑफिस के पास, जन सेवा केंद्र (ई-मित्र) • 10 AM – 6 PM"
+                        android:text="PM Awas पात्रता (जोधपुर):\n• प्लॉट/मकान परिवार में खुद, पति/पत्नी, माता-पिता या दादा-दादी के नाम हो\n• खाली प्लॉट, आधा मकान पूरा, मरम्मत/रेनोवेशन या दूसरी मंज़िल सबके लिए आवेदन सहायता (अंतिम स्वीकृति सरकारी नियमों से)\n\nPM Awas Documents:\n• जन आधार कार्ड, बैंक डायरी, 1 फोटो\n• मज़दूर कार्ड, खुद और पति/पत्नी का आधार\n• माता-पिता का आधार (यदि जीवित हों तो)\n\nबच्चे की छात्रवृत्ति (Scholarship):\n• पिछली कक्षा की मार्कशीट, 1 अच्छी फोटो\n• माता या पिता (किसी 1) का मज़दूर कार्ड\n• जन आधार कार्ड\n\nपता: मांजी का हत्था, पावटा — सन सिटी अस्पताल के पीछे, राजस्थान पत्रिका ऑफिस के पास, जन सेवा केंद्र (ई-मित्र) • 10 AM – 6 PM"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -1436,7 +1527,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:gravity="center"
-                    android:text="v1.6.0 • Jan Seva AI Voice Caller"
+                    android:text="v1.7.0 • Jan Seva AI Voice Caller"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>
