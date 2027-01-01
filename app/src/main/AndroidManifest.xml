@@ -25,7 +25,8 @@
         android:allowBackup="false"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AIVoiceCaller">
+        android:theme="@style/Theme.AIVoiceCaller"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
