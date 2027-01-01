@@ -105,7 +105,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         storage = CallStorage(this)
         contacts.addAll(storage.loadContacts())
-        tts = TextToSpeech(this, this)
+        tts = try {
+            TextToSpeech(this, this, "com.google.android.tts")
+        } catch (_: Exception) {
+            TextToSpeech(this, this)
+        }
         telephonyManager = getSystemService(TELEPHONY_SERVICE) as? TelephonyManager
 
         setupTabs()
@@ -662,6 +666,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             if (!ttsReady) {
                 tts?.language = Locale("en", "IN")
                 ttsReady = true
+                toast("Hindi voice pack missing — using Indian English TTS.")
+            } else {
+                tts?.setSpeechRate(0.95f)
             }
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
@@ -687,6 +694,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     }
                 }
             })
+        } else {
+            ttsReady = false
+            toast("Google TTS init failed — check Speech Services by Google.")
         }
     }
 
