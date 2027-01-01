@@ -1,7 +1,9 @@
 package com.janseva.aicaller
 
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.janseva.aicaller.databinding.ItemContactBinding
@@ -11,7 +13,8 @@ class ContactAdapter(
     private val onCallNow: (ContactItem) -> Unit,
     private val onToggleSkip: (ContactItem) -> Unit,
     private val onToggleDnd: (ContactItem) -> Unit,
-    private val onPreviewGemini: (ContactItem) -> Unit
+    private val onPreviewGemini: (ContactItem) -> Unit,
+    private val onDelete: (ContactItem) -> Unit
 ) : RecyclerView.Adapter<ContactAdapter.VH>() {
 
     inner class VH(val binding: ItemContactBinding) : RecyclerView.ViewHolder(binding.root)
@@ -26,11 +29,17 @@ class ContactAdapter(
     override fun onBindViewHolder(holder: VH, position: Int) {
         val item = items[position]
         with(holder.binding) {
+            tvAvatar.text = item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "C"
             tvName.text = item.name
             tvPhone.text = item.phone
-            tvNotes.text = item.notes.ifBlank { "No notes" }
-            tvStatus.text = item.status.name
+            if (item.notes.isNotBlank()) {
+                tvNotes.text = item.notes
+                tvNotes.visibility = View.VISIBLE
+            } else {
+                tvNotes.visibility = View.GONE
+            }
 
+            tvStatus.text = item.status.name
             val badgeColor = when (item.status) {
                 CallStatus.PENDING -> Color.parseColor("#334155")
                 CallStatus.CALLING -> Color.parseColor("#0284C7")
@@ -39,14 +48,17 @@ class ContactAdapter(
                 CallStatus.DND -> Color.parseColor("#DC2626")
                 CallStatus.FAILED -> Color.parseColor("#B91C1C")
             }
-            tvStatus.setBackgroundColor(badgeColor)
+            tvStatus.backgroundTintList = ColorStateList.valueOf(badgeColor)
 
             if (item.aiScript.isNotBlank()) {
                 tvScript.text = item.aiScript
+                tvScript.visibility = View.VISIBLE
             } else if (item.lastError.isNotBlank()) {
                 tvScript.text = "Error: ${item.lastError}"
+                tvScript.visibility = View.VISIBLE
             } else {
                 tvScript.text = ""
+                tvScript.visibility = View.GONE
             }
 
             btnCallItem.setOnClickListener { onCallNow(item) }
@@ -55,6 +67,7 @@ class ContactAdapter(
             btnSkipItem.setOnClickListener { onToggleSkip(item) }
             btnDndItem.text = if (item.status == CallStatus.DND) "Un-DND" else "DND"
             btnDndItem.setOnClickListener { onToggleDnd(item) }
+            btnDeleteItem.setOnClickListener { onDelete(item) }
         }
     }
 }
