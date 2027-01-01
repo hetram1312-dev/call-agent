@@ -22,19 +22,15 @@ import android.speech.tts.Voice
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.LinearLayout
 import android.widget.Toast
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
-import java.io.File
-import java.util.concurrent.TimeUnit
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -43,8 +39,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.janseva.aicaller.databinding.ActivityMainBinding
 import com.janseva.aicaller.databinding.DialogAddContactBinding
+import com.janseva.aicaller.databinding.ItemChatBubbleBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -52,9 +60,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var storage: CallStorage
     private val gemini = GeminiClient()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     private val contacts = mutableListOf<ContactItem>()
     private lateinit var adapter: ContactAdapter
+    private var searchQuery = ""
 
     private var telephonyManager: TelephonyManager? = null
     private var telephonyCallback: TelephonyCallback? = null
@@ -69,12 +79,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .build()
+
     private var speechRecognizer: SpeechRecognizer? = null
     private var aiTalkActive = false
     private var isThinkingOrSpeaking = false
+    private var introSpoken = false
     private var activeCustomerContext = ""
     private val chatHistory = mutableListOf<Pair<String, String>>()
-    private val transcriptLines = mutableListOf<String>()
 
     private var queueRunning = false
     private var activeContactId: String? = null
@@ -107,14 +118,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val stateGranted = grants[Manifest.permission.READ_PHONE_STATE] == true || hasPermission(Manifest.permission.READ_PHONE_STATE)
         val micGranted = grants[Manifest.permission.RECORD_AUDIO] == true || hasPermission(Manifest.permission.RECORD_AUDIO)
         if (stateGranted) registerPhoneListener()
-        if (callGranted && stateGranted && micGranted) {
-            toast("All permissions ready!")
-        } else if (callGranted && stateGranted) {
-            toast("Phone permissions granted!")
-        } else if (micGranted) {
-            toast("Mic permission granted!")
-        } else {
-            toast("Allow Phone & Mic permissions in Settings.")
+        when {
+            callGranted && stateGranted && micGranted -> toast("All permissions ready!")
+            callGranted && stateGranted -> toast("Phone permissions granted!")
+            micGranted -> toast("Mic permission granted!")
+            else -> toast("Allow Phone & Mic permissions in Settings.")
         }
     }
 
@@ -124,7 +132,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(binding.root)
 
         storage = CallStorage(this)
+        storage.ensureLatestPrompt()
         contacts.addAll(storage.loadContacts())
+
         tts = try {
             TextToSpeech(this, this, "com.google.android.tts")
         } catch (_: Exception) {
@@ -140,6 +150,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             registerPhoneListener()
         }
         updateHeaderKeyBadge()
+        updateActiveVoiceBadge()
         updateSummary()
     }
 
@@ -170,13 +181,47 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.etTtsToken.setText(storage.ttsServerToken)
         binding.etSystemPrompt.setText(storage.systemPrompt)
 
-        binding.btnPreviewVoice.setOnClickListener {
+        binding.btnPresetMadhur.setOnClickListener {
+            binding.etTtsUrl.setText("http://127.0.0.1:8000")
+            binding.etTtsToken.setText("")
             saveSettingsFromInputs()
+            updateActiveVoiceBadge()
             speakAiReply(
-                "नमस्ते, मैं देवेंद्र जी के जन सेवा केंद्र से AI असिस्टेंट बोल रहा हूँ। यह मेरी साफ़ और मधुर हिंदी आवाज़ है।",
+                "हैलो, यह USB के माध्यम से मधुर हिंदी आवाज़ का टेस्ट है। अब आवाज़ साफ़ आ रही है।",
                 resumeListeningAfter = false
             )
         }
+
+        binding.btnPresetPhoneVoice.setOnClickListener {
+            binding.etTtsUrl.setText("")
+            binding.etTtsToken.setText("")
+            saveSettingsFromInputs()
+            updateActiveVoiceBadge()
+            speakAiReply(
+                "हैलो, यह फोन की Google HD हिंदी आवाज़ का टेस्ट है।",
+                resumeListeningAfter = false
+            )
+        }
+
+        binding.btnPreviewVoice.setOnClickListener {
+            saveSettingsFromInputs()
+            updateActiveVoiceBadge()
+            speakAiReply(
+                "हैलो जी, मैं देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा से AI असिस्टेंट बोल रहा हूँ। यह आवाज़ का टेस्ट है।",
+                resumeListeningAfter = false
+            )
+        }
+
+        binding.btnResetPrompt.setOnClickListener {
+            val fresh = storage.resetSystemPromptToDefault()
+            binding.etSystemPrompt.setText(fresh)
+            toast("Default v1.4.0 prompt restored!")
+        }
+
+        binding.chipPmAwas.setOnClickListener { speakQuickScript("PM Awas Docs", CallStorage.SCRIPT_PM_AWAS_DOCS) }
+        binding.chipScholarship.setOnClickListener { speakQuickScript("Scholarship Docs", CallStorage.SCRIPT_SCHOLARSHIP_DOCS) }
+        binding.chipAddress.setOnClickListener { speakQuickScript("Office Address", CallStorage.SCRIPT_ADDRESS) }
+        binding.chipRecall.setOnClickListener { speakQuickScript("Recall Follow-up", CallStorage.SCRIPT_RECALL) }
 
         adapter = ContactAdapter(
             items = contacts,
@@ -199,9 +244,19 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.rvContacts.layoutManager = LinearLayoutManager(this)
         binding.rvContacts.adapter = adapter
 
+        binding.etSearchContacts.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                searchQuery = s?.toString()?.trim().orEmpty()
+                applyContactFilter()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
         binding.btnSaveSettings.setOnClickListener {
             saveSettingsFromInputs()
             updateHeaderKeyBadge()
+            updateActiveVoiceBadge()
             toast("Settings saved!")
         }
 
@@ -258,6 +313,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.btnStartAiTalk.setOnClickListener {
             saveSettingsFromInputs()
             updateHeaderKeyBadge()
+            updateActiveVoiceBadge()
             if (!ensureMicPermission()) return@setOnClickListener
             if (storage.apiKey.isBlank()) {
                 selectTab(2)
@@ -274,12 +330,25 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
 
         binding.btnClearChat.setOnClickListener {
+            stopAiTalkLoop()
             chatHistory.clear()
-            transcriptLines.clear()
+            introSpoken = false
             activeCustomerContext = ""
-            binding.tvActiveCustomerBanner.text = "Tap Start AI Talk to speak with Gemini hands-free."
-            binding.tvActiveScript.text = "Chat cleared. Press Start AI Talk to begin."
+            binding.llChatBubbles.removeAllViews()
+            binding.tvChatEmpty.visibility = View.VISIBLE
+            binding.llChatBubbles.addView(binding.tvChatEmpty)
+            binding.tvActiveCustomerBanner.text = "Customer ka naam likhein aur Start AI Talk dabayein."
+            binding.tvAiStateBadge.text = "READY"
         }
+    }
+
+    private fun speakQuickScript(label: String, text: String) {
+        saveSettingsFromInputs()
+        updateActiveVoiceBadge()
+        addChatBubble("ai", text, labelOverride = label)
+        chatHistory.add("model" to text)
+        while (chatHistory.size > 16) chatHistory.removeAt(0)
+        speakAiReply(text, resumeListeningAfter = aiTalkActive)
     }
 
     private fun showAddContactDialog() {
@@ -314,7 +383,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             val finalName = name.ifBlank { "Customer" }
 
-            // Avoid duplicate numbers quietly by updating existing entry
             val existing = contacts.firstOrNull { it.phone == normalized }
             if (existing != null) {
                 val updated = existing.copy(
@@ -366,10 +434,45 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         )
     }
 
-    private fun appendTranscript(line: String) {
-        transcriptLines.add(line)
-        while (transcriptLines.size > 20) transcriptLines.removeAt(0)
-        binding.tvActiveScript.text = transcriptLines.joinToString("\n\n")
+    private fun updateActiveVoiceBadge() {
+        val url = storage.ttsServerUrl
+        val label = when {
+            url.contains("127.0.0.1") || url.contains("localhost") -> "MADHUR USB"
+            url.isNotBlank() -> "REMOTE TTS"
+            else -> "GOOGLE HD"
+        }
+        binding.tvVoiceModeBadge.text = label
+        binding.tvHeaderSubtitle.text = "Manji Ka Hattha, Paota • Voice: $label"
+    }
+
+    private fun addChatBubble(role: String, text: String, labelOverride: String? = null) {
+        if (binding.tvChatEmpty.parent != null) {
+            binding.llChatBubbles.removeView(binding.tvChatEmpty)
+        }
+        val b = ItemChatBubbleBinding.inflate(LayoutInflater.from(this), binding.llChatBubbles, false)
+        val isUser = role == "user"
+        b.bubbleRow.gravity = if (isUser) Gravity.END else Gravity.START
+        b.bubbleCard.setBackgroundResource(if (isUser) R.drawable.bg_bubble_user else R.drawable.bg_bubble_ai)
+        b.tvBubbleSender.text = labelOverride ?: if (isUser) "Caller / You" else "AI Assistant"
+        b.tvBubbleSender.setTextColor(
+            ContextCompat.getColor(this, if (isUser) R.color.accent_green else R.color.accent_blue)
+        )
+        b.tvBubbleTime.text = timeFmt.format(Date())
+        b.tvBubbleText.text = text
+
+        val params = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = if (isUser) Gravity.END else Gravity.START
+            bottomMargin = (8 * resources.displayMetrics.density).toInt()
+        }
+        binding.llChatBubbles.addView(b.root, params)
+
+        // Keep max 30 bubbles to stay super lightweight
+        while (binding.llChatBubbles.childCount > 30) {
+            binding.llChatBubbles.removeViewAt(0)
+        }
         binding.svTranscript.post { binding.svTranscript.fullScroll(View.FOCUS_DOWN) }
     }
 
@@ -388,22 +491,24 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         isThinkingOrSpeaking = false
         binding.tvAiStateBadge.text = "ACTIVE"
 
+        val typedName = binding.etActiveCustomerName.text?.toString()?.trim().orEmpty()
+        if (typedName.isNotBlank()) {
+            activeCustomerContext = "Customer name: $typedName"
+            binding.tvActiveCustomerBanner.text = "Talking with: $typedName ji"
+        }
+
         if (speechRecognizer == null) {
             speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
                 sr.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
-                        if (aiTalkActive) {
-                            binding.tvAiStateBadge.text = "LISTENING..."
-                        }
+                        if (aiTalkActive) binding.tvAiStateBadge.text = "LISTENING..."
                     }
 
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() {
-                        if (aiTalkActive) {
-                            binding.tvAiStateBadge.text = "THINKING..."
-                        }
+                        if (aiTalkActive) binding.tvAiStateBadge.text = "THINKING..."
                     }
 
                     override fun onError(error: Int) {
@@ -427,9 +532,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
         }
 
-        if (chatHistory.isEmpty()) {
-            val opening = "नमस्ते, मैं देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र से AI असिस्टेंट बोल रहा हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"
-            appendTranscript("AI: $opening")
+        if (!introSpoken) {
+            val opening = CallStorage.buildOpeningGreeting(typedName)
+            introSpoken = true
+            chatHistory.add("model" to opening)
+            addChatBubble("ai", opening, labelOverride = "AI Opening (1x only)")
             speakAiReply(opening, resumeListeningAfter = true)
         } else {
             beginListening()
@@ -469,7 +576,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.tvAiStateBadge.text = "THINKING..."
         chatHistory.add("user" to userText)
         while (chatHistory.size > 16) chatHistory.removeAt(0)
-        appendTranscript("You: $userText")
+        addChatBubble("user", userText)
 
         lifecycleScope.launch {
             val res = gemini.generateReply(
@@ -477,11 +584,13 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 primaryModel = storage.primaryModel,
                 systemPrompt = storage.systemPrompt,
                 history = chatHistory.toList(),
-                customerContext = activeCustomerContext
+                customerContext = activeCustomerContext,
+                alreadyIntroduced = introSpoken
             )
+            introSpoken = true
             chatHistory.add("model" to res.text)
             while (chatHistory.size > 16) chatHistory.removeAt(0)
-            appendTranscript("AI: ${res.text}")
+            addChatBubble("ai", res.text)
             binding.tvAiStateBadge.text = "SPEAKING..."
             speakAiReply(res.text, resumeListeningAfter = aiTalkActive)
         }
@@ -498,7 +607,12 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     playAudioFile(audioFile, resumeListeningAfter)
                 } else {
                     if (!resumeListeningAfter) {
-                        toast("Remote TTS failed — using Google HD voice.")
+                        val hint = if (remoteUrl.contains("127.0.0.1")) {
+                            "USB Madhur server unreachable — laptop server & adb reverse check karein. Using Google HD."
+                        } else {
+                            "Remote TTS failed — using Google HD voice."
+                        }
+                        toast(hint)
                     }
                     speakWithGoogleTts(text, resumeListeningAfter)
                 }
@@ -688,7 +802,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             TelephonyManager.CALL_STATE_OFFHOOK -> {
                 sawOffhook = true
                 contact.status = CallStatus.CALLING
-                binding.tvQueueStatus.text = "Calling ${contact.name} (${contact.phone})..."
+                binding.tvQueueStatus.text = "CALLING ${contact.name} (${contact.phone})..."
                 persistAndRefresh()
             }
             TelephonyManager.CALL_STATE_IDLE -> {
@@ -700,7 +814,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     persistAndRefresh()
                     if (queueRunning) {
                         val waitMs = storage.delaySeconds * 1000L
-                        binding.tvQueueStatus.text = "Call ended. Next call in ${storage.delaySeconds}s..."
+                        binding.tvQueueStatus.text = "CALL ENDED • NEXT IN ${storage.delaySeconds}s..."
                         scheduleNextCall(waitMs)
                     }
                 }
@@ -715,7 +829,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val next = contacts.firstOrNull { it.status == CallStatus.PENDING }
             if (next == null) {
                 queueRunning = false
-                binding.tvQueueStatus.text = "Queue completed!"
+                binding.tvQueueStatus.text = "QUEUE COMPLETED"
                 toast("All contacts processed!")
                 updateSummary()
                 return@Runnable
@@ -739,10 +853,14 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         saveSettingsFromInputs()
         if (!ensurePhonePermissions()) return
 
-        generateAndPreviewScript(contact, speakPreview = false)
+        binding.etActiveCustomerName.setText(contact.name)
+        chatHistory.clear()
+        introSpoken = false
         activeCustomerContext = "Customer name: ${contact.name}, phone: ${contact.phone}" +
             (if (contact.notes.isNotBlank()) ", notes: ${contact.notes}" else "")
         binding.tvActiveCustomerBanner.text = "Active Contact: ${contact.name} (${contact.phone})"
+
+        generateAndPreviewScript(contact, speakPreview = false)
         activeContactId = contact.id
         sawOffhook = false
         contact.status = CallStatus.CALLING
@@ -767,6 +885,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun generateAndPreviewScript(contact: ContactItem, speakPreview: Boolean) {
         saveSettingsFromInputs()
+        binding.etActiveCustomerName.setText(contact.name)
         binding.tvActiveCustomerBanner.text = "Contact: ${contact.name} (${contact.phone})"
         lifecycleScope.launch {
             val res = gemini.generateOpeningScript(
@@ -777,7 +896,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             )
             contact.aiScript = res.text
             if (!res.ok && res.error.isNotBlank()) contact.lastError = res.error
-            appendTranscript("Script (${contact.name}): ${res.text}")
+            addChatBubble("ai", res.text, labelOverride = "Script (${contact.name})")
             persistAndRefresh()
             if (speakPreview) {
                 speakAiReply(res.text, resumeListeningAfter = false)
@@ -865,27 +984,39 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun voiceScore(v: Voice): Int {
         val n = v.name.lowercase(Locale.ROOT)
         var score = v.quality
-        // Prefer smoother Google Hindi voices (hid/hie/hib) and HD network voices
         if (n.contains("hie") || n.contains("hid") || n.contains("hib")) score += 400
         if (v.isNetworkConnectionRequired) score += 150
         return score
     }
 
+    private fun applyContactFilter() {
+        val q = searchQuery.lowercase(Locale.ROOT)
+        val filtered = if (q.isEmpty()) {
+            contacts
+        } else {
+            contacts.filter {
+                it.name.lowercase(Locale.ROOT).contains(q) ||
+                    it.phone.lowercase(Locale.ROOT).contains(q) ||
+                    it.notes.lowercase(Locale.ROOT).contains(q)
+            }
+        }
+        adapter.submitList(filtered)
+        binding.tvEmptyContacts.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        binding.rvContacts.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun persistAndRefresh() {
         storage.saveContacts(contacts)
-        adapter.notifyDataSetChanged()
         updateSummary()
     }
 
     private fun updateSummary() {
-        val total = contacts.size
-        val pending = contacts.count { it.status == CallStatus.PENDING }
-        val done = contacts.count { it.status == CallStatus.DONE }
-        val dnd = contacts.count { it.status == CallStatus.DND }
-        val stateLabel = if (queueRunning) "RUNNING" else "PAUSED"
-        binding.tvQueueStatus.text = "$stateLabel  •  Total: $total  |  Pending: $pending  |  Done: $done  |  DND: $dnd"
-        binding.tvEmptyContacts.visibility = if (total == 0) View.VISIBLE else View.GONE
-        binding.rvContacts.visibility = if (total == 0) View.GONE else View.VISIBLE
+        binding.tvStatTotal.text = contacts.size.toString()
+        binding.tvStatPending.text = contacts.count { it.status == CallStatus.PENDING }.toString()
+        binding.tvStatDone.text = contacts.count { it.status == CallStatus.DONE }.toString()
+        binding.tvStatDnd.text = contacts.count { it.status == CallStatus.DND }.toString()
+        binding.tvQueueStatus.text = if (queueRunning) "QUEUE RUNNING" else "QUEUE PAUSED"
+        applyContactFilter()
     }
 
     private fun toast(msg: String) {

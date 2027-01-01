@@ -37,7 +37,7 @@ class GeminiClient {
         if (cleanKey.isEmpty()) {
             return@withContext GeminiResult(
                 ok = false,
-                text = "नमस्ते ${contact.name}, मैं निजी जन सेवा केंद्र ई-मित्र से AI असिस्टेंट बोल रहा हूँ। कृपया Gemini API Key सेटिंग्स में डालें।",
+                text = CallStorage.buildOpeningGreeting(contact.name),
                 error = "API key missing"
             )
         }
@@ -54,7 +54,10 @@ class GeminiClient {
             if (contact.notes.isNotBlank()) {
                 append("कॉल का कारण/नोट: ").append(contact.notes).append('\n')
             }
-            append("ग्राहक के लिए 1-2 छोटे, विनम्र, साफ़ हिंदी वाक्यों में शुरुआती कॉल स्क्रिप्ट लिखो (स्पष्ट AI परिचय के साथ)।")
+            append("कॉल की केवल पहली शुरुआती लाइन लिखो (1-2 छोटे हिंदी वाक्य): ")
+            append("'हैलो ").append(contact.name).append(" जी बोल रहे हैं क्या?' से शुरू करो, ")
+            append("साफ़ बताओ कि तुम देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा से AI असिस्टेंट बोल रहे हो, ")
+            append("और कॉल का कारण (पीएम आवास योजना की जानकारी / दस्तावेज़ जाँच व सहायता) विनम्रता से बताओ।")
         }
 
         val payload = JSONObject().apply {
@@ -76,7 +79,7 @@ class GeminiClient {
             put(
                 "generationConfig",
                 JSONObject()
-                    .put("temperature", 0.5)
+                    .put("temperature", 0.45)
                     .put("maxOutputTokens", 180)
             )
         }.toString()
@@ -99,7 +102,7 @@ class GeminiClient {
                         }
                         return@withContext GeminiResult(
                             ok = false,
-                            text = fallbackLine(contact.name),
+                            text = CallStorage.buildOpeningGreeting(contact.name),
                             modelUsed = model,
                             error = lastError
                         )
@@ -127,7 +130,7 @@ class GeminiClient {
 
         GeminiResult(
             ok = false,
-            text = fallbackLine(contact.name),
+            text = CallStorage.buildOpeningGreeting(contact.name),
             error = lastError.ifEmpty { "All models failed" }
         )
     }
@@ -137,13 +140,14 @@ class GeminiClient {
         primaryModel: String,
         systemPrompt: String,
         history: List<Pair<String, String>>,
-        customerContext: String = ""
+        customerContext: String = "",
+        alreadyIntroduced: Boolean = false
     ): GeminiResult = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         if (cleanKey.isEmpty()) {
             return@withContext GeminiResult(
                 ok = false,
-                text = "नमस्ते, कृपया सेटिंग्स में Gemini API Key डालकर Save करें।",
+                text = "कृपया सेटिंग्स में Gemini API Key डालकर Save करें।",
                 error = "API key missing"
             )
         }
@@ -154,10 +158,14 @@ class GeminiClient {
             "gemini-3.1-flash-lite"
         ).toList()
 
-        val sysText = if (customerContext.isNotBlank()) {
-            "$systemPrompt\n\nActive call context: $customerContext"
-        } else {
-            systemPrompt
+        val sysText = buildString {
+            append(systemPrompt)
+            if (customerContext.isNotBlank()) {
+                append("\n\nActive call context: ").append(customerContext)
+            }
+            if (alreadyIntroduced) {
+                append("\n\n[सख्त निर्देश: शुरुआती परिचय ('नमस्ते/हैलो, मैं देवेंद्र जी का AI असिस्टेंट...') पहले ही बोला जा चुका है। इस जवाब में दोबारा कोई नमस्ते, हैलो या परिचय बिल्कुल मत बोलो। सीधे ग्राहक की ताज़ा बात का छोटा जवाब दो।]")
+            }
         }
 
         val contentsArr = JSONArray()
@@ -183,8 +191,8 @@ class GeminiClient {
             put(
                 "generationConfig",
                 JSONObject()
-                    .put("temperature", 0.5)
-                    .put("maxOutputTokens", 140)
+                    .put("temperature", 0.45)
+                    .put("maxOutputTokens", 150)
             )
         }.toString()
 
@@ -206,13 +214,13 @@ class GeminiClient {
                         }
                         return@withContext GeminiResult(
                             ok = false,
-                            text = fallbackLine("जी"),
+                            text = retryLine(),
                             modelUsed = model,
                             error = lastError
                         )
                     }
                     val root = JSONObject(bodyStr)
-                    val text = root.optJSONArray("candidates")
+                    val rawText = root.optJSONArray("candidates")
                         ?.optJSONObject(0)
                         ?.optJSONObject("content")
                         ?.optJSONArray("parts")
@@ -222,8 +230,9 @@ class GeminiClient {
                         .trim()
                         .replace("*", "")
                         .replace("#", "")
-                    if (text.isNotEmpty()) {
-                        return@withContext GeminiResult(ok = true, text = text, modelUsed = model)
+                    val cleaned = if (alreadyIntroduced) stripRepeatedIntro(rawText) else rawText
+                    if (cleaned.isNotEmpty()) {
+                        return@withContext GeminiResult(ok = true, text = cleaned, modelUsed = model)
                     }
                     lastError = "Empty response ($model)"
                 }
@@ -234,12 +243,27 @@ class GeminiClient {
 
         GeminiResult(
             ok = false,
-            text = fallbackLine("जी"),
+            text = retryLine(),
             error = lastError.ifEmpty { "All models failed" }
         )
     }
 
-    private fun fallbackLine(name: String): String {
-        return "नमस्ते $name, मैं देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र से AI असिस्टेंट बोल रहा हूँ। बताइए, मैं आपकी क्या मदद कर सकता हूँ?"
+    /** Guardrail that strips a repeated greeting sentence on subsequent turns. */
+    private fun stripRepeatedIntro(text: String): String {
+        val trimmed = text.trim()
+        val match = REPEATED_INTRO_REGEX.find(trimmed) ?: return trimmed
+        val remainder = trimmed.substring(match.range.last + 1).trim()
+        return if (remainder.length >= 4) remainder else trimmed
+    }
+
+    private fun retryLine(): String {
+        return "जी, आपकी आवाज़ ठीक से नहीं आई। कृपया एक बार फिर से बता दीजिए।"
+    }
+
+    companion object {
+        private val REPEATED_INTRO_REGEX = Regex(
+            """^(?:नमस्ते|नमस्कार|हैलो|हेलो)[^।!?]{0,120}(?:AI\s*असिस्टेंट|असिस्टेंट|जन सेवा केंद्र|ई-मित्र)[^।!?]*[।!?]\s*""",
+            RegexOption.IGNORE_CASE
+        )
     }
 }

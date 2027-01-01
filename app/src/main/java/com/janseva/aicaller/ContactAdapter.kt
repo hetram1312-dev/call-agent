@@ -9,13 +9,21 @@ import androidx.recyclerview.widget.RecyclerView
 import com.janseva.aicaller.databinding.ItemContactBinding
 
 class ContactAdapter(
-    private val items: MutableList<ContactItem>,
+    items: List<ContactItem>,
     private val onCallNow: (ContactItem) -> Unit,
     private val onToggleSkip: (ContactItem) -> Unit,
     private val onToggleDnd: (ContactItem) -> Unit,
     private val onPreviewGemini: (ContactItem) -> Unit,
     private val onDelete: (ContactItem) -> Unit
 ) : RecyclerView.Adapter<ContactAdapter.VH>() {
+
+    private val displayed = items.toMutableList()
+
+    fun submitList(newItems: List<ContactItem>) {
+        displayed.clear()
+        displayed.addAll(newItems)
+        notifyDataSetChanged()
+    }
 
     inner class VH(val binding: ItemContactBinding) : RecyclerView.ViewHolder(binding.root)
 
@@ -24,10 +32,10 @@ class ContactAdapter(
         return VH(binding)
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int = displayed.size
 
     override fun onBindViewHolder(holder: VH, position: Int) {
-        val item = items[position]
+        val item = displayed[position]
         with(holder.binding) {
             tvAvatar.text = item.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "C"
             tvName.text = item.name
