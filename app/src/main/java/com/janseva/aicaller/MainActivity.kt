@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -27,6 +28,7 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.WindowManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.LinearLayout
@@ -180,6 +182,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         binding.etTtsUrl.setText(storage.ttsServerUrl)
         binding.etTtsToken.setText(storage.ttsServerToken)
         binding.etSystemPrompt.setText(storage.systemPrompt)
+
+        binding.swTwoPhoneMode.isChecked = storage.twoPhoneMode
+        binding.swTwoPhoneMode.setOnCheckedChangeListener { _, checked ->
+            storage.twoPhoneMode = checked
+            updateKeepScreenOn()
+            toast(
+                if (checked) "2-Phone Mode ON (Screen Awake + 350ms Echo Guard)"
+                else "2-Phone Mode OFF"
+            )
+        }
 
         binding.btnPresetMadhur.setOnClickListener {
             binding.etTtsUrl.setText("http://127.0.0.1:8000")
@@ -490,6 +502,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         aiTalkActive = true
         isThinkingOrSpeaking = false
         binding.tvAiStateBadge.text = "ACTIVE"
+        updateKeepScreenOn()
+        checkMediaVolumeForTwoPhoneMode()
 
         val typedName = binding.etActiveCustomerName.text?.toString()?.trim().orEmpty()
         if (typedName.isNotBlank()) {
@@ -513,7 +527,11 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
                     override fun onError(error: Int) {
                         if (!aiTalkActive || isThinkingOrSpeaking) return
-                        mainHandler.postDelayed({ if (aiTalkActive && !isThinkingOrSpeaking) beginListening() }, 450L)
+                        val delay = if (
+                            error == SpeechRecognizer.ERROR_NO_MATCH ||
+                            error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                        ) 300L else 550L
+                        mainHandler.postDelayed({ if (aiTalkActive && !isThinkingOrSpeaking) beginListening() }, delay)
                     }
 
                     override fun onResults(results: Bundle?) {
@@ -546,9 +564,37 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun stopAiTalkLoop() {
         aiTalkActive = false
         isThinkingOrSpeaking = false
+        updateKeepScreenOn()
         runCatching { speechRecognizer?.cancel() }
         runCatching { tts?.stop() }
         releaseMediaPlayer()
+    }
+
+    private fun updateKeepScreenOn() {
+        if (aiTalkActive && storage.twoPhoneMode) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun checkMediaVolumeForTwoPhoneMode() {
+        if (!storage.twoPhoneMode) return
+        val am = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
+        val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        if (cur * 100 / max < 40) {
+            toast("Media Volume low hai ($cur/$max) — Volume Up badhayein taaki Phone 1 clearly sune!")
+        }
+    }
+
+    private fun scheduleResumeListening() {
+        val tailDelayMs = if (storage.twoPhoneMode) 350L else 120L
+        mainHandler.postDelayed({
+            if (aiTalkActive && !isThinkingOrSpeaking) {
+                beginListening()
+            }
+        }, tailDelayMs)
     }
 
     private fun releaseMediaPlayer() {
@@ -567,6 +613,8 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
         }
         runCatching { speechRecognizer?.startListening(intent) }
     }
@@ -666,7 +714,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     releaseMediaPlayer()
                     isThinkingOrSpeaking = false
                     if (aiTalkActive && resumeListeningAfter) {
-                        beginListening()
+                        scheduleResumeListening()
                     } else if (!aiTalkActive) {
                         binding.tvAiStateBadge.text = "READY"
                     }
@@ -674,7 +722,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 setOnErrorListener { _, _, _ ->
                     releaseMediaPlayer()
                     isThinkingOrSpeaking = false
-                    if (aiTalkActive && resumeListeningAfter) beginListening()
+                    if (aiTalkActive && resumeListeningAfter) scheduleResumeListening()
                     true
                 }
                 prepare()
@@ -923,7 +971,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     mainHandler.post {
                         isThinkingOrSpeaking = false
                         if (aiTalkActive && utteranceId?.startsWith("ai_turn_") == true) {
-                            beginListening()
+                            scheduleResumeListening()
                         } else if (!aiTalkActive) {
                             binding.tvAiStateBadge.text = "READY"
                         }
@@ -934,7 +982,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     mainHandler.post {
                         isThinkingOrSpeaking = false
                         if (aiTalkActive && utteranceId?.startsWith("ai_turn_") == true) {
-                            beginListening()
+                            scheduleResumeListening()
                         } else if (!aiTalkActive) {
                             binding.tvAiStateBadge.text = "READY"
                         }

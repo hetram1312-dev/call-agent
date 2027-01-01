@@ -165,6 +165,46 @@
                     app:cornerRadius="12dp" />
             </LinearLayout>
 
+            <!-- 2-Phone Speaker Mode Toggle -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_stat_box"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="2-Phone Speaker Mode"
+                        android:textColor="@color/text_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Screen Awake • 350ms Echo Guard • Auto-Loop"
+                        android:textColor="@color/text_muted"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swTwoPhoneMode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true" />
+            </LinearLayout>
+
             <!-- Big Start / Stop Controls -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -911,7 +951,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Why SIM Call Needs Bluetooth / Cloud SIP"
+                        android:text="Best Free 2-Way Call Setups"
                         android:textColor="@color/accent_amber"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -921,7 +961,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="Android 16 blocks apps from injecting audio directly into SIM calls without OS privileges (no root hack possible). For crystal-clear zero-noise 2-way calls:\n1. USB Bluetooth 5.0 HFP dongle on laptop (₹200-350, free calls)\n2. Cloud SIP API (Exotel / Plivo / Twilio — paid/min + KYC)"
+                        android:text="Single unrooted Android blocks SIM call audio injection (AEC cancels own speaker). Free working options:\n1. 2-Phone Mode (ON above): Spare phone runs AI Talk 10cm from Phone 1 speakerphone (₹0)\n2. Laptop Mic/Speaker: Phone speakerphone next to laptop (₹0)\n3. Later: USB Bluetooth 5.0 HFP dongle (zero noise) or Cloud SIP"
                         android:textColor="#FDE68A"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -931,7 +971,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:gravity="center"
-                    android:text="v1.4.0 • Jan Seva AI Voice Caller"
+                    android:text="v1.5.0 • Jan Seva AI Voice Caller"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>

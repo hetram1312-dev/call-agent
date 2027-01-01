@@ -47,6 +47,10 @@ class CallStorage(context: Context) {
         get() = prefs.getString("tts_server_token", "").orEmpty()
         set(value) = prefs.edit().putString("tts_server_token", value.trim()).apply()
 
+    var twoPhoneMode: Boolean
+        get() = prefs.getBoolean("two_phone_mode", true)
+        set(value) = prefs.edit().putBoolean("two_phone_mode", value).apply()
+
     /** Upgrade stale v1.x default prompts to v2 (no-repeat intro + PM Awas & Scholarship docs). */
     fun ensureLatestPrompt() {
         if (promptVersion < PROMPT_VERSION) {
