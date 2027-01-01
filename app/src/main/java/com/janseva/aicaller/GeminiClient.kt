@@ -21,7 +21,7 @@ class GeminiClient {
 
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(28, TimeUnit.SECONDS)
         .writeTimeout(12, TimeUnit.SECONDS)
         .build()
 
@@ -42,96 +42,33 @@ class GeminiClient {
             )
         }
 
-        val models = linkedSetOf(
-            primaryModel.ifBlank { "gemini-3.5-flash-lite" },
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite"
-        ).toList()
-
         val userPrompt = buildString {
             append("ग्राहक का नाम: ").append(contact.name).append('\n')
             append("फोन: ").append(contact.phone).append('\n')
             if (contact.notes.isNotBlank()) {
                 append("कॉल का कारण/नोट: ").append(contact.notes).append('\n')
             }
-            append("कॉल की केवल पहली शुरुआती लाइन लिखो (1-2 छोटे हिंदी वाक्य): ")
+            append("कॉल की पहली शुरुआती लाइन लिखो (सामान्य इंसान की तरह आत्मीय हिंदी में): ")
             append("'हैलो ").append(contact.name).append(" जी बोल रहे हैं क्या?' से शुरू करो, ")
             append("साफ़ बताओ कि तुम देवेंद्र जी के निजी जन सेवा केंद्र ई-मित्र, मांजी का हत्था, पावटा से AI असिस्टेंट बोल रहे हो, ")
-            append("और कॉल का कारण (पीएम आवास योजना की जानकारी / दस्तावेज़ जाँच व सहायता) विनम्रता से बताओ।")
+            append("और कॉल का कारण (पीएम आवास योजना की जानकारी व कागज़ात जाँच सहायता) विनम्रता से बताओ।")
         }
 
-        val payload = JSONObject().apply {
-            put(
-                "systemInstruction",
-                JSONObject().put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", systemPrompt))
-                )
-            )
-            put(
-                "contents",
-                JSONArray().put(
-                    JSONObject()
-                        .put("role", "user")
-                        .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
-                )
-            )
-            put(
-                "generationConfig",
-                JSONObject()
-                    .put("temperature", 0.45)
-                    .put("maxOutputTokens", 180)
-            )
-        }.toString()
+        val contentsArr = JSONArray().put(
+            JSONObject()
+                .put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", userPrompt)))
+        )
 
-        var lastError = ""
-        for (model in models) {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey"
-            val req = Request.Builder()
-                .url(url)
-                .post(payload.toRequestBody(jsonType))
-                .build()
-
-            try {
-                http.newCall(req).execute().use { resp ->
-                    val bodyStr = resp.body?.string().orEmpty()
-                    if (!resp.isSuccessful) {
-                        lastError = "HTTP ${resp.code} ($model)"
-                        if (resp.code == 429 || resp.code == 404 || resp.code >= 500) {
-                            return@use
-                        }
-                        return@withContext GeminiResult(
-                            ok = false,
-                            text = CallStorage.buildOpeningGreeting(contact.name),
-                            modelUsed = model,
-                            error = lastError
-                        )
-                    }
-                    val root = JSONObject(bodyStr)
-                    val text = root.optJSONArray("candidates")
-                        ?.optJSONObject(0)
-                        ?.optJSONObject("content")
-                        ?.optJSONArray("parts")
-                        ?.optJSONObject(0)
-                        ?.optString("text")
-                        .orEmpty()
-                        .trim()
-                        .replace("*", "")
-                        .replace("#", "")
-                    if (text.isNotEmpty()) {
-                        return@withContext GeminiResult(ok = true, text = text, modelUsed = model)
-                    }
-                    lastError = "Empty response ($model)"
-                }
-            } catch (exc: Exception) {
-                lastError = "${exc.javaClass.simpleName}: ${exc.message.orEmpty()}"
-            }
-        }
-
-        GeminiResult(
-            ok = false,
-            text = CallStorage.buildOpeningGreeting(contact.name),
-            error = lastError.ifEmpty { "All models failed" }
+        callModels(
+            apiKey = cleanKey,
+            primaryModel = primaryModel,
+            systemText = systemPrompt,
+            contentsArr = contentsArr,
+            temperature = 0.55,
+            maxTokens = 220,
+            fallback = CallStorage.buildOpeningGreeting(contact.name),
+            stripIntro = false
         )
     }
 
@@ -141,7 +78,8 @@ class GeminiClient {
         systemPrompt: String,
         history: List<Pair<String, String>>,
         customerContext: String = "",
-        alreadyIntroduced: Boolean = false
+        alreadyIntroduced: Boolean = false,
+        detailedMode: Boolean = true
     ): GeminiResult = withContext(Dispatchers.IO) {
         val cleanKey = apiKey.trim()
         if (cleanKey.isEmpty()) {
@@ -152,24 +90,18 @@ class GeminiClient {
             )
         }
 
-        val models = linkedSetOf(
-            primaryModel.ifBlank { "gemini-3.5-flash-lite" },
-            "gemini-3.5-flash-lite",
-            "gemini-3.1-flash-lite"
-        ).toList()
-
         val sysText = buildString {
             append(systemPrompt)
             if (customerContext.isNotBlank()) {
                 append("\n\nActive call context: ").append(customerContext)
             }
             if (alreadyIntroduced) {
-                append("\n\n[सख्त निर्देश: शुरुआती परिचय ('नमस्ते/हैलो, मैं देवेंद्र जी का AI असिस्टेंट...') पहले ही बोला जा चुका है। इस जवाब में दोबारा कोई नमस्ते, हैलो या परिचय बिल्कुल मत बोलो। सीधे ग्राहक की ताज़ा बात का छोटा जवाब दो।]")
+                append("\n\n[सख्त निर्देश: शुरुआती परिचय ('नमस्ते/हैलो, मैं देवेंद्र जी का AI असिस्टेंट...') पहले ही बोला जा चुका है। इस जवाब में दोबारा कोई नमस्ते, हैलो या परिचय बिल्कुल मत बोलो। सीधे ग्राहक की ताज़ा बात का स्वाभाविक, इंसान जैसा जवाब दो।]")
             }
         }
 
         val contentsArr = JSONArray()
-        val trimmed = history.takeLast(16).dropWhile { it.first == "model" }
+        val trimmed = history.takeLast(18).dropWhile { it.first == "model" }
         for ((role, msg) in trimmed) {
             val apiRole = if (role == "model") "model" else "user"
             contentsArr.put(
@@ -179,26 +111,143 @@ class GeminiClient {
             )
         }
 
+        callModels(
+            apiKey = cleanKey,
+            primaryModel = primaryModel,
+            systemText = sysText,
+            contentsArr = contentsArr,
+            temperature = if (detailedMode) 0.65 else 0.45,
+            maxTokens = if (detailedMode) 320 else 150,
+            fallback = "जी, आपकी आवाज़ ठीक से नहीं आई। कृपया एक बार फिर से बता दीजिए।",
+            stripIntro = alreadyIntroduced
+        )
+    }
+
+    /** Distills a single owner correction into one reusable Hindi rule. */
+    suspend fun distillOwnerRule(
+        apiKey: String,
+        primaryModel: String,
+        lastCustomerMsg: String,
+        lastAiMsg: String,
+        ownerInstruction: String
+    ): GeminiResult = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        if (cleanKey.isEmpty()) {
+            return@withContext GeminiResult(ok = false, text = "", error = "API key missing")
+        }
+
+        val sys = """
+            तुम एक कॉल एजेंट ट्रेनर हो। दुकान के मालिक (देवेंद्र जी) के फीडबैक को ठीक एक छोटा, साफ़ और स्थायी देवनागरी हिंदी नियम (rule) बनाकर लिखो जिसे AI आगे हर कॉल में फॉलो करे।
+            सुरक्षा नियम कभी मत हटाओ: निजी जन सेवा केंद्र ई-मित्र और AI असिस्टेंट का परिचय बना रहे, कोई OTP/ऑनलाइन पेमेंट न माँगे, किसी सरकारी अनुदान की पक्की गारंटी न दे, और निजी सहायता शुल्क को 'सरकारी फॉर्म फीस' न कहे।
+            सिर्फ 1 लाइन का नियम लिखो — कोई heading, bullet, quote या extra explanation मत दो।
+        """.trimIndent()
+
+        val user = buildString {
+            if (lastCustomerMsg.isNotBlank()) append("ग्राहक ने कहा: ").append(lastCustomerMsg).append('\n')
+            if (lastAiMsg.isNotBlank()) append("AI ने पहले बोला: ").append(lastAiMsg).append('\n')
+            append("मालिक का निर्देश / सही जवाब: ").append(ownerInstruction).append('\n')
+            append("अब इससे एक साफ़ स्थायी हिंदी नियम बनाओ।")
+        }
+
+        val contentsArr = JSONArray().put(
+            JSONObject()
+                .put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", user)))
+        )
+
+        callModels(
+            apiKey = cleanKey,
+            primaryModel = primaryModel,
+            systemText = sys,
+            contentsArr = contentsArr,
+            temperature = 0.25,
+            maxTokens = 140,
+            fallback = "",
+            stripIntro = false
+        )
+    }
+
+    /** Extracts clean permanent rules from the full training role-play log. */
+    suspend fun extractTrainingRules(
+        apiKey: String,
+        primaryModel: String,
+        trainingTranscript: String,
+        existingRules: String
+    ): GeminiResult = withContext(Dispatchers.IO) {
+        val cleanKey = apiKey.trim()
+        if (cleanKey.isEmpty()) {
+            return@withContext GeminiResult(ok = false, text = "", error = "API key missing")
+        }
+
+        val sys = """
+            तुम एक AI कॉल एजेंट ट्रेनर हो। नीचे दी गई ट्रेनिंग चैट (जिसमें मालिक ने Customer और Owner बनकर सिखाया है) से साफ़, उपयोगी और इंसान जैसी बातचीत के स्थायी हिंदी नियम निकालो।
+            केवल नंबर वाली सूची (1. ... 2. ...) देवनागरी हिंदी में लिखो।
+            पुरानी सही बातें और सुरक्षा नियम हमेशा सुरक्षित रखो: निजी जन सेवा केंद्र ई-मित्र + AI परिचय बना रहे, कोई OTP/पिन/ऑनलाइन पैसे न माँगे, किसी सरकारी अनुदान की पक्की गारंटी न दे, और निजी सहायता शुल्क को 'सरकारी फॉर्म फीस' न कहे।
+            कोई extra भूमिका, markdown (* ya #) या english explanation मत लिखो।
+        """.trimIndent()
+
+        val user = buildString {
+            if (existingRules.isNotBlank()) {
+                append("पहले के नियम:\n").append(existingRules).append("\n\n")
+            }
+            append("नई ट्रेनिंग चैट:\n").append(trainingTranscript).append("\n\n")
+            append("अब पूरे अपडेटेड और साफ़ नियम (1, 2, 3...) लिखो।")
+        }
+
+        val contentsArr = JSONArray().put(
+            JSONObject()
+                .put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", user)))
+        )
+
+        callModels(
+            apiKey = cleanKey,
+            primaryModel = primaryModel,
+            systemText = sys,
+            contentsArr = contentsArr,
+            temperature = 0.3,
+            maxTokens = 520,
+            fallback = "",
+            stripIntro = false
+        )
+    }
+
+    private fun callModels(
+        apiKey: String,
+        primaryModel: String,
+        systemText: String,
+        contentsArr: JSONArray,
+        temperature: Double,
+        maxTokens: Int,
+        fallback: String,
+        stripIntro: Boolean
+    ): GeminiResult {
+        val models = linkedSetOf(
+            primaryModel.ifBlank { "gemini-3.5-flash-lite" },
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite"
+        ).toList()
+
         val payload = JSONObject().apply {
             put(
                 "systemInstruction",
                 JSONObject().put(
                     "parts",
-                    JSONArray().put(JSONObject().put("text", sysText))
+                    JSONArray().put(JSONObject().put("text", systemText))
                 )
             )
             put("contents", contentsArr)
             put(
                 "generationConfig",
                 JSONObject()
-                    .put("temperature", 0.45)
-                    .put("maxOutputTokens", 150)
+                    .put("temperature", temperature)
+                    .put("maxOutputTokens", maxTokens)
             )
         }.toString()
 
         var lastError = ""
         for (model in models) {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$cleanKey"
+            val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
             val req = Request.Builder()
                 .url(url)
                 .post(payload.toRequestBody(jsonType))
@@ -212,9 +261,9 @@ class GeminiClient {
                         if (resp.code == 429 || resp.code == 404 || resp.code >= 500) {
                             return@use
                         }
-                        return@withContext GeminiResult(
+                        return GeminiResult(
                             ok = false,
-                            text = retryLine(),
+                            text = fallback,
                             modelUsed = model,
                             error = lastError
                         )
@@ -230,9 +279,9 @@ class GeminiClient {
                         .trim()
                         .replace("*", "")
                         .replace("#", "")
-                    val cleaned = if (alreadyIntroduced) stripRepeatedIntro(rawText) else rawText
+                    val cleaned = if (stripIntro) stripRepeatedIntro(rawText) else rawText
                     if (cleaned.isNotEmpty()) {
-                        return@withContext GeminiResult(ok = true, text = cleaned, modelUsed = model)
+                        return GeminiResult(ok = true, text = cleaned, modelUsed = model)
                     }
                     lastError = "Empty response ($model)"
                 }
@@ -241,9 +290,9 @@ class GeminiClient {
             }
         }
 
-        GeminiResult(
+        return GeminiResult(
             ok = false,
-            text = retryLine(),
+            text = fallback,
             error = lastError.ifEmpty { "All models failed" }
         )
     }
@@ -256,13 +305,9 @@ class GeminiClient {
         return if (remainder.length >= 4) remainder else trimmed
     }
 
-    private fun retryLine(): String {
-        return "जी, आपकी आवाज़ ठीक से नहीं आई। कृपया एक बार फिर से बता दीजिए।"
-    }
-
     companion object {
         private val REPEATED_INTRO_REGEX = Regex(
-            """^(?:नमस्ते|नमस्कार|हैलो|हेलो)[^।!?]{0,120}(?:AI\s*असिस्टेंट|असिस्टेंट|जन सेवा केंद्र|ई-मित्र)[^।!?]*[।!?]\s*""",
+            """^(?:नमस्ते|नमस्कार|हैलो|हेलो)[^।!?]{0,140}(?:AI\s*असिस्टेंट|असिस्टेंट|जन सेवा केंद्र|ई-मित्र)[^।!?]*[।!?]\s*""",
             RegexOption.IGNORE_CASE
         )
     }

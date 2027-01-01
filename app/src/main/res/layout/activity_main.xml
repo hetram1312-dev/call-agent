@@ -14,8 +14,8 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="12dp">
+        android:paddingTop="13dp"
+        android:paddingBottom="11dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -28,7 +28,7 @@
                 android:layout_height="wrap_content"
                 android:text="Jan Seva AI Caller"
                 android:textColor="@color/text_primary"
-                android:textSize="19sp"
+                android:textSize="18sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -36,7 +36,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:text="Manji Ka Hattha, Paota • Voice: Google HD"
+                android:text="Paota • Google HD • Rules: 0"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -46,7 +46,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_pill"
-            android:paddingHorizontal="12dp"
+            android:paddingHorizontal="11dp"
             android:paddingVertical="5dp"
             android:text="KEY NEEDED"
             android:textColor="@color/accent_amber"
@@ -66,7 +66,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="14dp">
+            android:padding="13dp">
 
             <!-- Hero Status Card -->
             <LinearLayout
@@ -74,7 +74,7 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_header_card"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:padding="13dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -100,15 +100,28 @@
                         android:layout_weight="1" />
 
                     <TextView
+                        android:id="@+id/tvBtHeaderPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="#33000000"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="4dp"
+                        android:text="BT OFF"
+                        android:textColor="#CBD5E1"
+                        android:textSize="9sp"
+                        android:textStyle="bold" />
+
+                    <TextView
                         android:id="@+id/tvVoiceModeBadge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="#33000000"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="9dp"
                         android:paddingVertical="4dp"
                         android:text="GOOGLE HD"
                         android:textColor="#E0E7FF"
-                        android:textSize="10sp"
+                        android:textSize="9sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -116,33 +129,34 @@
                     android:id="@+id/tvActiveCustomerBanner"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="7dp"
                     android:text="Customer ka naam likhein aur Start AI Talk dabayein."
                     android:textColor="#F8FAFC"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/tvActiveRulesSummary"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Intro sirf pehli line mein 1 baar bola jayega — har reply par repeat nahi hoga."
+                    android:text="Warm human tone • Full Detail ON • 0 learned rules"
                     android:textColor="#CBD5E1"
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- Inline Customer Name Input -->
+            <!-- Customer Name Row -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="9dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <EditText
                     android:id="@+id/etActiveCustomerName"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="42dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_input"
                     android:hint="Customer Name (e.g. Mahesh, Ramesh)"
@@ -156,12 +170,12 @@
                     android:id="@+id/btnQuickAddContact"
                     style="@style/Widget.Material3.Button.OutlinedButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
+                    android:layout_height="42dp"
                     android:layout_marginStart="8dp"
-                    android:paddingHorizontal="12dp"
+                    android:paddingHorizontal="11dp"
                     android:text="+ Contact"
                     android:textColor="@color/accent_blue"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     app:cornerRadius="12dp" />
             </LinearLayout>
 
@@ -169,12 +183,12 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="7dp"
                 android:background="@drawable/bg_stat_box"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp">
+                android:paddingVertical="5dp">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -209,13 +223,13 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnStartAiTalk"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
+                    android:layout_height="48dp"
                     android:layout_weight="1.6"
                     android:backgroundTint="@color/accent_emerald_dark"
                     android:text="Start AI Talk"
@@ -227,7 +241,7 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnStopAiTalk"
                     android:layout_width="0dp"
-                    android:layout_height="50dp"
+                    android:layout_height="48dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="0.95"
                     android:backgroundTint="@color/accent_red_dark"
@@ -242,7 +256,7 @@
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:scrollbars="none">
 
                 <LinearLayout
@@ -255,63 +269,63 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_chip"
-                        android:paddingHorizontal="13dp"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="7dp"
                         android:text="PM Awas Docs"
                         android:textColor="@color/accent_blue"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/chipScholarship"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_chip"
-                        android:paddingHorizontal="13dp"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="7dp"
                         android:text="Scholarship Docs"
                         android:textColor="@color/accent_green"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/chipAddress"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_chip"
-                        android:paddingHorizontal="13dp"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="7dp"
                         android:text="Address"
                         android:textColor="@color/accent_amber"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/chipRecall"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_chip"
-                        android:paddingHorizontal="13dp"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="7dp"
                         android:text="Recall"
                         android:textColor="#C4B5FD"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/btnClearChat"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="7dp"
+                        android:layout_marginStart="6dp"
                         android:background="@drawable/bg_chip"
-                        android:paddingHorizontal="13dp"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="7dp"
                         android:text="Clear Chat"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12sp" />
+                        android:textSize="11sp" />
                 </LinearLayout>
             </HorizontalScrollView>
 
@@ -319,11 +333,11 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_chat_box"
                 android:orientation="vertical"
-                android:padding="12dp">
+                android:padding="11dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -337,7 +351,7 @@
                     android:id="@+id/svTranscript"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="6dp"
                     android:layout_weight="1">
 
                     <LinearLayout
@@ -350,8 +364,8 @@
                             android:id="@+id/tvChatEmpty"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingVertical="24dp"
-                            android:text="Ready! Press Start AI Talk to begin, or tap PM Awas Docs / Scholarship Docs / Address chips above to speak instantly."
+                            android:paddingVertical="22dp"
+                            android:text="Ready! Press Start AI Talk to speak in natural Hindi, or open the Train tab to teach Gemini your exact style."
                             android:textAlignment="center"
                             android:textColor="@color/text_muted"
                             android:textSize="13sp" />
@@ -366,10 +380,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="14dp"
+            android:padding="13dp"
             android:visibility="gone">
 
-            <!-- 4 Mini Stat Boxes -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -487,14 +500,13 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Action Controls Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="9dp"
                 android:background="@drawable/bg_card"
                 android:orientation="vertical"
-                android:padding="12dp">
+                android:padding="11dp">
 
                 <TextView
                     android:id="@+id/tvQueueStatus"
@@ -508,13 +520,13 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="7dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnAddContact"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1.35"
                         android:backgroundTint="@color/accent_indigo"
                         android:text="+ Add Contact"
@@ -527,7 +539,7 @@
                         android:id="@+id/btnImportCsv"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:text="CSV In"
@@ -539,7 +551,7 @@
                         android:id="@+id/btnExportCsv"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:text="CSV Out"
@@ -551,13 +563,13 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="7dp"
                     android:orientation="horizontal">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnStartQueue"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1.35"
                         android:backgroundTint="@color/accent_emerald_dark"
                         android:text="Start 1-by-1"
@@ -569,7 +581,7 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnPauseQueue"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:backgroundTint="#B45309"
@@ -582,7 +594,7 @@
                         android:id="@+id/btnResetPending"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="6dp"
                         android:layout_weight="1"
                         android:text="Reset"
@@ -592,21 +604,19 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Search Bar -->
             <EditText
                 android:id="@+id/etSearchContacts"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
+                android:layout_height="42dp"
+                android:layout_marginTop="9dp"
                 android:background="@drawable/bg_input"
                 android:hint="Search contacts by name, phone, or notes..."
                 android:inputType="text"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="13dp"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_muted"
                 android:textSize="13sp" />
 
-            <!-- Empty State -->
             <TextView
                 android:id="@+id/tvEmptyContacts"
                 android:layout_width="match_parent"
@@ -623,27 +633,281 @@
                 android:id="@+id/rvContacts"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="9dp"
                 android:layout_weight="1"
                 android:clipToPadding="false"
                 android:paddingBottom="10dp" />
         </LinearLayout>
 
-        <!-- ==================== TAB 3: SETTINGS ==================== -->
+        <!-- ==================== TAB 3: TRAINING STUDIO ==================== -->
+        <LinearLayout
+            android:id="@+id/panelTrain"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="13dp"
+            android:visibility="gone">
+
+            <!-- Train Header Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="AI Training Chat"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvTrainRulesBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_pill"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="3dp"
+                        android:text="0 Rules"
+                        android:textColor="@color/accent_green"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Customer bankar test karein ya Owner bankar galti theek karein — rules auto Gemini mein save honge."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <!-- Role Switcher -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="9dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRoleCustomer"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/accent_emerald_dark"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="As Customer"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="10dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRoleOwner"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="As Owner (Teach)"
+                        android:textColor="@color/accent_amber"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Train Actions Row -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/chipFixLast"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="Fix Last Reply"
+                        android:textColor="@color/accent_amber"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/chipExtractRules"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="Extract Rules"
+                        android:textColor="@color/accent_green"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/chipViewRules"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="View / Edit Rules"
+                        android:textColor="@color/accent_blue"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/chipSpeakTrain"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="Speak: ON"
+                        android:textColor="#C4B5FD"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/chipClearTrain"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_chip"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="7dp"
+                        android:text="Clear Chat"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <!-- Training Bubbles -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_chat_box"
+                android:orientation="vertical"
+                android:padding="11dp">
+
+                <ScrollView
+                    android:id="@+id/svTrainChat"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+
+                    <LinearLayout
+                        android:id="@+id/llTrainBubbles"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvTrainEmpty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:lineSpacingExtra="3dp"
+                            android:paddingVertical="22dp"
+                            android:text="Example:\n• 'As Customer' mein likhein: 'Kya kya kagaz lane hain?'\n• Agar AI galat bole to 'Fix Last Reply' ya 'As Owner' mein sahi jawab likhein — Gemini use permanent rule bana dega!"
+                            android:textAlignment="center"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </ScrollView>
+            </LinearLayout>
+
+            <!-- Input Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etTrainInput"
+                    android:layout_width="0dp"
+                    android:layout_height="46dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_input"
+                    android:hint="Customer sawaal likhein..."
+                    android:inputType="textCapSentences"
+                    android:paddingHorizontal="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTrainMic"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="56dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="0dp"
+                    android:text="Mic"
+                    android:textColor="@color/accent_blue"
+                    android:textSize="11sp"
+                    app:cornerRadius="12dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTrainSend"
+                    android:layout_width="68dp"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="6dp"
+                    android:backgroundTint="@color/accent_indigo"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="0dp"
+                    android:text="Send"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="12dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ==================== TAB 4: SETTINGS ==================== -->
         <ScrollView
             android:id="@+id/panelSettings"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="14dp"
+            android:padding="13dp"
             android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingBottom="16dp">
+                android:paddingBottom="18dp">
 
-                <!-- Card 1: Voice Engine -->
+                <!-- Card 1: Voice Engine & Natural Tone -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -654,7 +918,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Voice Engine (Madhur / Google HD)"
+                        android:text="Voice Engine &amp; Natural Tone"
                         android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -693,10 +957,101 @@
                             app:cornerRadius="10dp" />
                     </LinearLayout>
 
+                    <!-- Natural Human Voice Speed/Pitch Presets -->
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="11dp"
+                        android:text="Google Voice Style (pitch &amp; pace)"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btnToneWarm"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_tab_active"
+                            android:gravity="center"
+                            android:text="Warm Human"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnToneCalm"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_tab_idle"
+                            android:gravity="center"
+                            android:text="Calm Clear"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnToneFast"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_tab_idle"
+                            android:gravity="center"
+                            android:text="Crisp Fast"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Full Detail Reply Switch -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Full Detail Human Replies"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="ON = 2-4 warm complete sentences (OFF = short)"
+                                android:textColor="@color/text_muted"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/swDetailedMode"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="true" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
                         android:text="Google HD Hindi Voice (offline / standalone)"
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
@@ -735,12 +1090,12 @@
                         android:layout_height="44dp"
                         android:layout_marginTop="10dp"
                         android:background="@drawable/bg_input"
-                        android:hint="Optional Remote TTS URL (e.g. http://127.0.0.1:8000)"
+                        android:hint="Remote TTS URL (USB: http://127.0.0.1:8000 | Wi-Fi IP | Colab)"
                         android:inputType="textUri"
                         android:paddingHorizontal="12dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_muted"
-                        android:textSize="12sp" />
+                        android:textSize="11sp" />
 
                     <EditText
                         android:id="@+id/etTtsToken"
@@ -748,7 +1103,7 @@
                         android:layout_height="44dp"
                         android:layout_marginTop="8dp"
                         android:background="@drawable/bg_input"
-                        android:hint="Remote TTS Bearer Token (Colab ke liye; USB Madhur ke liye blank)"
+                        android:hint="Remote TTS Bearer Token (Colab ke liye; USB Madhur blank)"
                         android:inputType="textPassword"
                         android:paddingHorizontal="12dp"
                         android:textColor="@color/text_primary"
@@ -756,7 +1111,117 @@
                         android:textSize="11sp" />
                 </LinearLayout>
 
-                <!-- Card 2: Gemini API & Dialer -->
+                <!-- Card 2: Bluetooth & Laptop Bridge -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card"
+                    android:orientation="vertical"
+                    android:padding="15dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Bluetooth &amp; Laptop Bridge"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvBtStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_input"
+                        android:padding="10dp"
+                        android:text="Checking Bluetooth audio devices..."
+                        android:textColor="@color/accent_blue"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="9dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Route Voice to Bluetooth"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Uses paired BT headset / laptop HFP during AI Talk"
+                                android:textColor="@color/text_muted"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/swBluetoothAudio"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="false" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="9dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRefreshBt"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Refresh BT"
+                            android:textColor="@color/accent_blue"
+                            android:textSize="11sp"
+                            app:cornerRadius="10dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenBtSettings"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_weight="1.2"
+                            android:backgroundTint="@color/accent_indigo"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="Open BT Settings"
+                            android:textColor="#FFFFFF"
+                            android:textSize="11sp"
+                            app:cornerRadius="10dp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnSyncRulesLaptop"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="8dp"
+                        android:text="Sync Trained Rules → Laptop (USB / URL)"
+                        android:textColor="@color/accent_green"
+                        android:textSize="11sp"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+
+                <!-- Card 3: Gemini API & Queue -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -848,7 +1313,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Card 3: Document Checklists Quick Reference -->
+                <!-- Card 4: Document Checklists Quick Reference -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -875,7 +1340,7 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <!-- Card 4: System Prompt -->
+                <!-- Card 5: System Prompt -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -920,7 +1385,7 @@
                         android:gravity="top|start"
                         android:inputType="textMultiLine"
                         android:lineSpacingExtra="3dp"
-                        android:minLines="8"
+                        android:minLines="7"
                         android:padding="12dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_muted"
@@ -939,7 +1404,7 @@
                         app:cornerRadius="14dp" />
                 </LinearLayout>
 
-                <!-- Card 5: Honest Android SIM Audio Limitation Info -->
+                <!-- Card 6: Best Free 2-Way Setups -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -951,7 +1416,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Best Free 2-Way Call Setups"
+                        android:text="Free 2-Way Call Options"
                         android:textColor="@color/accent_amber"
                         android:textSize="12sp"
                         android:textStyle="bold" />
@@ -961,7 +1426,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="Single unrooted Android blocks SIM call audio injection (AEC cancels own speaker). Free working options:\n1. 2-Phone Mode (ON above): Spare phone runs AI Talk 10cm from Phone 1 speakerphone (₹0)\n2. Laptop Mic/Speaker: Phone speakerphone next to laptop (₹0)\n3. Later: USB Bluetooth 5.0 HFP dongle (zero noise) or Cloud SIP"
+                        android:text="1. 2-Phone Mode (ON in AI Talk): Spare phone runs AI Talk 10cm from Phone 1 speakerphone (₹0).\n2. Laptop Mic/Speaker: Phone speakerphone next to laptop (₹0).\n3. Bluetooth HFP (Best quality): Plug USB BT 5.0 dongle in laptop → pair phone → click 'Use Bluetooth HFP' on dashboard (digital zero-noise audio!)."
                         android:textColor="#FDE68A"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -971,21 +1436,21 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:gravity="center"
-                    android:text="v1.5.0 • Jan Seva AI Voice Caller"
+                    android:text="v1.6.0 • Jan Seva AI Voice Caller"
                     android:textColor="@color/text_muted"
                     android:textSize="11sp" />
             </LinearLayout>
         </ScrollView>
     </FrameLayout>
 
-    <!-- Bottom Navigation Bar -->
+    <!-- Bottom Navigation Bar (4 Tabs) -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="62dp"
+        android:layout_height="60dp"
         android:background="@color/bg_header"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
+        android:paddingHorizontal="9dp"
         android:paddingVertical="8dp">
 
         <TextView
@@ -997,33 +1462,46 @@
             android:gravity="center"
             android:text="AI Talk"
             android:textColor="#FFFFFF"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tabContacts"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_tab_idle"
             android:gravity="center"
             android:text="Contacts"
             android:textColor="@color/text_secondary"
-            android:textSize="13sp"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tabTrain"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_tab_idle"
+            android:gravity="center"
+            android:text="Train"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tabSettings"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_tab_idle"
             android:gravity="center"
             android:text="Settings"
             android:textColor="@color/text_secondary"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
